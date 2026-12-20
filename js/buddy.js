@@ -9,9 +9,9 @@
 // show up bigger (PX screen pixels per pet pixel), and each one you own
 // unlocks its color as a tint for the site (js/tint.js).
 //
-// You can rename your buddy, sell spare copies of a pet for bits, and spend
-// bits to level pets up to 25; every 5 levels its tint gains a perk (the
-// rules are in js/progress.js). A level 25 buddy wears a crown.
+// You can rename your buddy, sell pets for bits, and spend bits to level
+// pets up to 5; every level adds a perk to its tint (the rules are in
+// js/progress.js). A level 5 buddy wears a crown.
 //
 // The "buddy" button in the top bar turns the whole thing on and off.
 // Everything (collection, names, levels, bits, timers, on/off) is saved in
@@ -20,7 +20,7 @@
 import { PETS, RARITIES, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
-import { MAX_LEVEL, PERKS, PERK_EVERY, SELL, BUY, upgradeCost, levelOf, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
+import { MAX_LEVEL, PERKS, SELL, BUY, upgradeCost, levelOf, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 1 * 60 * 1000;
 const SPECIAL_EVERY = 3 * 60 * 1000;
@@ -56,7 +56,7 @@ export function initBuddy({ toggle }) {
     <div class="bd-head">
       <button class="bd-fold" type="button" aria-expanded="true">buddies</button>
       <span class="bd-ready"></span>
-      <span class="bd-bits" title="bits: sell spare pets for them, spend them on levels"></span>
+      <span class="bd-bits" title="bits: sell pets for them, spend them on levels and rolls"></span>
       <span class="bd-owned"></span>
     </div>
     <div class="bd-body">
@@ -129,7 +129,7 @@ export function initBuddy({ toggle }) {
   pet.className = 'buddy-pet';
   pet.setAttribute('aria-hidden', 'true');
   document.body.append(pet);
-  // a level 25 buddy wears a little pixel crown, drawn on its own canvas and
+  // a max level buddy wears a little pixel crown, drawn on its own canvas and
   // moved with the same transform as the buddy so it tilts and flips along
   const crown = document.createElement('canvas');
   crown.className = 'buddy-crown';
@@ -223,21 +223,26 @@ export function initBuddy({ toggle }) {
     lvEl.textContent = lv >= MAX_LEVEL ? `lv ${lv} max` : `lv ${lv}`;
     [...perksEl.children].forEach((i, k) => {
       i.classList.toggle('on', k < n);
-      i.title = `${PERKS[k].name} (lv ${(k + 1) * PERK_EVERY}): ${PERKS[k].about}`;
+      i.title = `${PERKS[k].name} (lv ${PERKS[k].level}): ${PERKS[k].about}`;
     });
     perksEl.setAttribute('aria-label', `tint perks: ${n} of ${PERKS.length}${n ? ` (${perksAt(lv).map((k) => k.name).join(', ')})` : ''}`);
-    nextEl.textContent = n < PERKS.length ? `${PERKS[n].name} at lv ${(n + 1) * PERK_EVERY}` : 'all perks';
-    nextEl.title = n < PERKS.length ? `next tint perk: ${PERKS[n].about}` : '';
+    const next = PERKS.filter((k) => k.level === lv + 1);
+    nextEl.textContent = next.length ? `${next.map((k) => k.name).join(' + ')} at lv ${lv + 1}` : 'all perks';
+    nextEl.title = next.length ? `next: ${next.map((k) => k.about).join('; ')}` : '';
     const cost = upgradeCost(lv);
     actBtn.upgrade.disabled = lv >= MAX_LEVEL || state.bits < cost;
     actBtn.upgrade.querySelector('.bd-cost').textContent = lv >= MAX_LEVEL ? 'max' : String(cost);
-    actBtn.upgrade.title = lv >= MAX_LEVEL ? 'already level 25' : `level ${lv + 1} for ${cost} bits${state.bits < cost ? ` (you have ${state.bits})` : ''}`;
-    const spare = (state.owned[id] || 0) - 1;
-    actBtn.sell.disabled = spare < 1;
-    actBtn.sell.querySelector('.bd-cost').textContent = spare < 1 ? 'none' : `+${SELL[p.rarity]}`;
-    actBtn.sell.title = spare < 1 ? 'roll this pet again to get a spare' : `sell 1 of ${spare} spare ${p.name}${spare > 1 ? 's' : ''} for ${SELL[p.rarity]} bits`;
+    actBtn.upgrade.title = lv >= MAX_LEVEL ? `already level ${MAX_LEVEL}, the top` : `level ${lv + 1} for ${cost} bits${state.bits < cost ? ` (you have ${state.bits})` : ''}`;
+    const have = state.owned[id] || 0;
+    const sure = confirmSell === id;
+    actBtn.sell.disabled = have < 1;
+    actBtn.sell.querySelector('span').textContent = sure ? 'sure?' : 'sell';
+    actBtn.sell.querySelector('.bd-cost').textContent = `+${SELL[p.rarity]}`;
+    actBtn.sell.title = have > 1
+      ? `sell 1 of your ${have} for ${SELL[p.rarity]} bits`
+      : `sell your only ${p.name} for ${SELL[p.rarity]} bits: it leaves your collection, with its level, name and tint`;
   }
-  let msgTimer = 0;
+  let msgTimer = 0, confirmSell = null, confirmTimer = 0;
   function note(text) {
     msg.textContent = text;
     clearTimeout(msgTimer);
@@ -250,24 +255,45 @@ export function initBuddy({ toggle }) {
     if (lv >= MAX_LEVEL || state.bits < cost) return;
     state.bits -= cost;
     state.levels = { ...state.levels, [id]: lv + 1 };
-    const gained = perksAt(lv + 1).length > perksAt(lv).length ? PERKS[perksAt(lv + 1).length - 1] : null;
+    const gained = PERKS.filter((k) => k.level === lv + 1);
     changed();
     render();
-    if (lv + 1 === MAX_LEVEL) note(`level 25! ${nameOf(state, id)} earned a crown, and its tint has every perk`);
-    else if (gained) note(`level ${lv + 1}: new tint perk, ${gained.name}: ${gained.about}`);
-    else note(`level ${lv + 1}`);
-    hop(gained || lv + 1 === MAX_LEVEL ? `lv ${lv + 1}!` : null);
+    if (lv + 1 === MAX_LEVEL) note(`level ${MAX_LEVEL}, the top! pixel dust now drifts up the page, the particle shape takes the color, and ${nameOf(state, id)} wears a crown`);
+    else note(`level ${lv + 1}: new tint perk, ${gained.map((k) => `${k.name}: ${k.about}`).join('; ')}`);
+    hop(`lv ${lv + 1}!`);
   });
   actBtn.sell.addEventListener('click', () => {
     const id = state.active;
-    if (!id || spinning || (state.owned[id] || 0) < 2) return;
+    const have = state.owned[id] || 0;
+    if (!id || spinning || have < 1) return;
+    // selling the last one takes it out of the collection, so ask first
+    if (have === 1 && confirmSell !== id) {
+      confirmSell = id;
+      renderCare();
+      note(`that's your only ${nameOf(state, id)}. click sell again to sell it, with its level and name`);
+      clearTimeout(confirmTimer);
+      confirmTimer = setTimeout(() => { confirmSell = null; renderCare(); }, 4000);
+      return;
+    }
+    confirmSell = null;
     const value = SELL[byId[id].rarity];
-    state.owned[id] -= 1;
+    const name = nameOf(state, id);
     state.bits += value;
+    if (have > 1) {
+      state.owned[id] = have - 1;
+    } else {
+      // gone: forget its level and name, and pick another buddy if there is one
+      delete state.owned[id];
+      if (state.levels) delete state.levels[id];
+      if (state.names) delete state.names[id];
+      state.active = PETS.find((p) => state.owned[p.id])?.id || null;
+      delete result.dataset.fresh;
+      stage.className = 'bd-stage';
+      if (!state.active) result.innerHTML = '<b>no buddy yet</b><span>roll to get one</span>';
+    }
     changed();
     render();
-    const left = state.owned[id] - 1;
-    note(`sold a spare for ${value} bits${left ? `, ${left} spare left` : ''}`);
+    note(have > 1 ? `sold one for ${value} bits, ${have - 1} left` : `sold ${name} for ${value} bits`);
   });
 
   // rename: the name turns into a text field; enter saves, escape cancels
@@ -371,7 +397,7 @@ export function initBuddy({ toggle }) {
       if (count === 1) document.dispatchEvent(new CustomEvent('buddy:new', { detail: won }));
       changed();
       paintPet(reel, won);
-      showResult(won, count === 1 ? 'new' : `spare · sell for ${SELL[won.rarity]} bits`);
+      showResult(won, count === 1 ? 'new' : `×${count} · sells for ${SELL[won.rarity]} bits`);
       stage.classList.add(`hit-${won.rarity}`);
       render();
       if (!pet.hidden) hop();

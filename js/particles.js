@@ -411,7 +411,7 @@ export function initParticles({ canvas, section, hud }) {
     const dark = document.documentElement.dataset.theme !== 'light';
     // the particles are the text color, so they pick up a buddy tint too
     let color = cssColor('--fg').rgba.slice(0, 3).map((v) => (v / 255) * (dark ? 1 : 0.55));
-    // the level 25 "crown" tint perk: the shape takes the tint color itself
+    // the level 5 "crown" tint perk: the shape takes the tint color itself
     if (document.documentElement.dataset.tintPerks?.includes('crown')) {
       const tint = cssColor('--tint').rgba.slice(0, 3).map((v) => v / 255);
       color = dark ? tint.map((v, i) => v * 0.8 + color[i] * 0.2) : tint.map((v) => v * 0.62);
