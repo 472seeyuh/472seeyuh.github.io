@@ -215,7 +215,8 @@ export function initBuddy({ toggle }) {
   // ---- looking after the active buddy: level, perks, level up, sell, rename
   function renderCare() {
     const id = state.active;
-    care.hidden = !id || spinning;
+    // stays put while a roll spins (just disabled), so nothing below it moves
+    care.hidden = !id;
     renameBtn.hidden = !id || spinning || editing;
     if (!id) return;
     const p = byId[id], lv = levelOf(state, id), n = perksAt(lv).length;
@@ -230,12 +231,12 @@ export function initBuddy({ toggle }) {
     nextEl.textContent = next.length ? `${next.map((k) => k.name).join(' + ')} at lv ${lv + 1}` : 'all perks';
     nextEl.title = next.length ? `next: ${next.map((k) => k.about).join('; ')}` : '';
     const cost = upgradeCost(lv);
-    actBtn.upgrade.disabled = lv >= MAX_LEVEL || state.bits < cost;
+    actBtn.upgrade.disabled = spinning || lv >= MAX_LEVEL || state.bits < cost;
     actBtn.upgrade.querySelector('.bd-cost').textContent = lv >= MAX_LEVEL ? 'max' : String(cost);
     actBtn.upgrade.title = lv >= MAX_LEVEL ? `already level ${MAX_LEVEL}, the top` : `level ${lv + 1} for ${cost} bits${state.bits < cost ? ` (you have ${state.bits})` : ''}`;
     const have = state.owned[id] || 0;
     const sure = confirmSell === id;
-    actBtn.sell.disabled = have < 1;
+    actBtn.sell.disabled = spinning || have < 1;
     actBtn.sell.querySelector('span').textContent = sure ? 'sure?' : 'sell';
     actBtn.sell.querySelector('.bd-cost').textContent = `+${SELL[p.rarity]}`;
     actBtn.sell.title = have > 1
