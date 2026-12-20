@@ -12,9 +12,8 @@ export const MAX_LEVEL = 5;
 // what one copy of a pet sells for
 export const SELL = { common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200 };
 
-// what a roll costs in bits, any time, on top of the free ones. On average
-// a spare from a roll sells for about half of this, so bits can't be farmed
-export const BUY = { free: 30, special: 90 };
+// what a roll costs in bits, any time, on top of the free ones
+export const BUY = { free: 15, special: 30 };
 
 // bits to go from level 1 to 2, 2 to 3, 3 to 4 and 4 to 5: the first is
 // one common pet's worth, 160 in all
@@ -30,7 +29,17 @@ export const PERKS = [
   { id: 'crown', level: 5, name: 'crown', about: 'the particle shape takes the color, and this buddy wears a crown' },
 ];
 
-export const levelOf = (state, id) => Math.min(MAX_LEVEL, Math.max(1, (state.levels && state.levels[id]) || 1));
+// levels[id] is the highest level a pet has reached; picked[id] is a lower
+// level you chose to show it at instead (its perks, crown and tint follow)
+const clampLevel = (n) => Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(n)) || 1));
+export const reachedOf = (state, id) => clampLevel(state.levels && state.levels[id]);
+export const levelOf = (state, id) => {
+  const top = reachedOf(state, id), pick = state.picked && state.picked[id];
+  return pick ? Math.min(top, clampLevel(pick)) : top;
+};
+
+// how many pets you have in all, spares included
+export const petCount = (state) => Object.values(state.owned || {}).reduce((a, n) => a + (n > 0 ? n : 0), 0);
 export const perksAt = (level) => PERKS.filter((k) => level >= k.level);
 
 // the name you gave it, or its own

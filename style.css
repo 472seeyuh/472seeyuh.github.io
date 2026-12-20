@@ -413,7 +413,21 @@ html:not(.js) .buddy-toggle { display: none; }
 .bd-care { display: grid; gap: 8px; }
 .bd-care[hidden] { display: none; }
 .bd-level { display: flex; align-items: center; gap: 10px; }
-.bd-lv { color: var(--fg); font-variant-numeric: tabular-nums; min-width: 5ch; }
+.bd-count { color: var(--dim); font-variant-numeric: tabular-nums; }
+.bd-lv-pick { position: relative; display: inline-flex; align-items: center; }
+.bd-lv-pick::after { content: "▾"; position: absolute; right: 2px; opacity: 0.6; pointer-events: none; }
+.bd-lv {
+  appearance: none; -webkit-appearance: none;
+  padding: 2px 16px 2px 4px; margin-left: -4px;
+  width: 9ch; field-sizing: content;   /* as wide as the chosen level */
+  border: 1px solid transparent; background: none; color: var(--fg);
+  font: inherit; font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.bd-lv:hover:not(:disabled), .bd-lv:focus-visible { border-color: var(--line-strong); outline: none; }
+.bd-lv:disabled { cursor: default; opacity: 1; }
+.bd-lv-pick:has(.bd-lv:disabled)::after { opacity: 0.25; }
+.bd-lv option { background: var(--bg); color: var(--fg); }
 .bd-perks { display: flex; gap: 3px; }
 .bd-perks i { width: 10px; height: 6px; border: 1px solid var(--line-strong); }
 .bd-perks i.on { background: var(--perk, var(--fg)); border-color: var(--perk, var(--fg)); }

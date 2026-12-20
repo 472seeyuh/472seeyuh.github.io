@@ -20,7 +20,7 @@
 import { PETS, RARITIES, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
-import { MAX_LEVEL, PERKS, SELL, BUY, upgradeCost, levelOf, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
+import { MAX_LEVEL, PERKS, SELL, BUY, upgradeCost, levelOf, reachedOf, petCount, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 1 * 60 * 1000;
 const SPECIAL_EVERY = 3 * 60 * 1000;
@@ -38,7 +38,7 @@ function load() {
   try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return defaults(); }
 }
 function defaults() {
-  return { on: true, folded: innerWidth < 600, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, levels: {}, names: {} };
+  return { on: true, folded: innerWidth < 600, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, levels: {}, picked: {}, names: {} };
 }
 
 export function initBuddy({ toggle }) {
@@ -57,6 +57,7 @@ export function initBuddy({ toggle }) {
       <button class="bd-fold" type="button" aria-expanded="true">buddies</button>
       <span class="bd-ready"></span>
       <span class="bd-bits" title="bits: sell pets for them, spend them on levels and rolls"></span>
+      <span class="bd-count"></span>
       <span class="bd-owned"></span>
     </div>
     <div class="bd-body">
@@ -69,7 +70,7 @@ export function initBuddy({ toggle }) {
       </div>
       <div class="bd-care" hidden>
         <div class="bd-level">
-          <span class="bd-lv"></span>
+          <label class="bd-lv-pick"><select class="bd-lv" aria-label="Show your buddy at level"></select></label>
           <span class="bd-perks" role="img"></span>
           <span class="bd-next"></span>
         </div>
@@ -93,7 +94,7 @@ export function initBuddy({ toggle }) {
   document.body.append(dock);
   const $ = (s) => dock.querySelector(s);
   const reel = $('.bd-reel'), result = $('.bd-result'), stage = $('.bd-stage');
-  const fold = $('.bd-fold'), ready = $('.bd-ready'), owned = $('.bd-owned');
+  const fold = $('.bd-fold'), ready = $('.bd-ready'), owned = $('.bd-owned'), countEl = $('.bd-count');
   const rollBtn = { free: $('[data-kind="free"]'), special: $('[data-kind="special"]') };
   const buyBtn = { free: $('[data-buy="free"]'), special: $('[data-buy="special"]') };
   const grid = $('.bd-grid');
@@ -174,6 +175,10 @@ export function initBuddy({ toggle }) {
     fold.setAttribute('aria-expanded', String(!state.folded));
     const n = PETS.filter((p) => state.owned[p.id]).length;
     owned.textContent = `${n}/${PETS.length}`;
+    owned.title = `${n} of ${PETS.length} kinds found`;
+    const total = petCount(state);
+    countEl.textContent = `${total} pet${total === 1 ? '' : 's'}`;
+    countEl.title = `you have ${total} pet${total === 1 ? '' : 's'} in all, spares included`;
     for (const { pet: p, b, c } of cells) {
       const have = state.owned[p.id] || 0;
       paintPet(c, p, have ? null : shade);
@@ -219,21 +224,30 @@ export function initBuddy({ toggle }) {
     care.hidden = !id;
     renameBtn.hidden = !id || spinning || editing;
     if (!id) return;
-    const p = byId[id], lv = levelOf(state, id), n = perksAt(lv).length;
+    const p = byId[id], lv = levelOf(state, id), top = reachedOf(state, id), n = perksAt(lv).length;
     perksEl.style.setProperty('--perk', p.tint);
-    lvEl.textContent = lv >= MAX_LEVEL ? `lv ${lv} max` : `lv ${lv}`;
+    // the level menu: any level up to the highest this pet has reached
+    let opts = '';
+    for (let k = 1; k <= MAX_LEVEL; k++) {
+      opts += `<option value="${k}"${k > top ? ' disabled' : ''}${k === lv ? ' selected' : ''}>lv ${k}${k > top ? ' · locked' : k === MAX_LEVEL ? ' max' : ''}</option>`;
+    }
+    // only rebuilt when it changes, so an open menu isn't closed under you
+    if (lvEl.dataset.opts !== opts) { lvEl.innerHTML = opts; lvEl.dataset.opts = opts; }
+    lvEl.value = String(lv);
+    lvEl.disabled = spinning || top < 2;
+    lvEl.title = top < 2 ? 'level up to unlock more levels to choose from' : `show ${nameOf(state, id)} at any level up to ${top}`;
     [...perksEl.children].forEach((i, k) => {
       i.classList.toggle('on', k < n);
       i.title = `${PERKS[k].name} (lv ${PERKS[k].level}): ${PERKS[k].about}`;
     });
     perksEl.setAttribute('aria-label', `tint perks: ${n} of ${PERKS.length}${n ? ` (${perksAt(lv).map((k) => k.name).join(', ')})` : ''}`);
-    const next = PERKS.filter((k) => k.level === lv + 1);
-    nextEl.textContent = next.length ? `${next.map((k) => k.name).join(' + ')} at lv ${lv + 1}` : 'all perks';
+    const next = PERKS.filter((k) => k.level === top + 1);
+    nextEl.textContent = lv < top ? `reached lv ${top}` : next.length ? `${next.map((k) => k.name).join(' + ')} at lv ${top + 1}` : 'all perks';
     nextEl.title = next.length ? `next: ${next.map((k) => k.about).join('; ')}` : '';
-    const cost = upgradeCost(lv);
-    actBtn.upgrade.disabled = spinning || lv >= MAX_LEVEL || state.bits < cost;
-    actBtn.upgrade.querySelector('.bd-cost').textContent = lv >= MAX_LEVEL ? 'max' : String(cost);
-    actBtn.upgrade.title = lv >= MAX_LEVEL ? `already level ${MAX_LEVEL}, the top` : `level ${lv + 1} for ${cost} bits${state.bits < cost ? ` (you have ${state.bits})` : ''}`;
+    const cost = upgradeCost(top);
+    actBtn.upgrade.disabled = spinning || top >= MAX_LEVEL || state.bits < cost;
+    actBtn.upgrade.querySelector('.bd-cost').textContent = top >= MAX_LEVEL ? 'max' : String(cost);
+    actBtn.upgrade.title = top >= MAX_LEVEL ? `already level ${MAX_LEVEL}, the top` : `level ${top + 1} for ${cost} bits${state.bits < cost ? ` (you have ${state.bits})` : ''}`;
     const have = state.owned[id] || 0;
     const sure = confirmSell === id;
     actBtn.sell.disabled = spinning || have < 1;
@@ -252,16 +266,29 @@ export function initBuddy({ toggle }) {
   actBtn.upgrade.addEventListener('click', () => {
     const id = state.active;
     if (!id || spinning) return;
-    const lv = levelOf(state, id), cost = upgradeCost(lv);
+    const lv = reachedOf(state, id), cost = upgradeCost(lv);
     if (lv >= MAX_LEVEL || state.bits < cost) return;
     state.bits -= cost;
     state.levels = { ...state.levels, [id]: lv + 1 };
+    // a level up shows the new level, even if a lower one was picked
+    if (state.picked) delete state.picked[id];
     const gained = PERKS.filter((k) => k.level === lv + 1);
     changed();
     render();
     if (lv + 1 === MAX_LEVEL) note(`level ${MAX_LEVEL}, the top! pixel dust now drifts up the page, the particle shape takes the color, and ${nameOf(state, id)} wears a crown`);
     else note(`level ${lv + 1}: new tint perk, ${gained.map((k) => `${k.name}: ${k.about}`).join('; ')}`);
     hop(`lv ${lv + 1}!`);
+  });
+  lvEl.addEventListener('change', () => {
+    const id = state.active;
+    if (!id || spinning) return;
+    const top = reachedOf(state, id), want = Math.min(top, Math.max(1, Number(lvEl.value) || top));
+    state.picked = { ...state.picked };
+    if (want >= top) delete state.picked[id]; else state.picked[id] = want;
+    changed();
+    render();
+    const on = perksAt(want).map((k) => k.name);
+    note(`${nameOf(state, id)} now shows as lv ${want}${want < top ? ` (reached ${top})` : ''}: ${on.length ? `tint perks ${on.join(', ')}` : 'no tint perks'}`);
   });
   actBtn.sell.addEventListener('click', () => {
     const id = state.active;
@@ -286,6 +313,7 @@ export function initBuddy({ toggle }) {
       // gone: forget its level and name, and pick another buddy if there is one
       delete state.owned[id];
       if (state.levels) delete state.levels[id];
+      if (state.picked) delete state.picked[id];
       if (state.names) delete state.names[id];
       state.active = PETS.find((p) => state.owned[p.id])?.id || null;
       delete result.dataset.fresh;
