@@ -20,10 +20,10 @@
 import { PETS, RARITIES, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
-import { MAX_LEVEL, PERKS, PERK_EVERY, SELL, upgradeCost, levelOf, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
+import { MAX_LEVEL, PERKS, PERK_EVERY, SELL, BUY, upgradeCost, levelOf, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
-const FREE_EVERY = 5 * 60 * 1000;
-const SPECIAL_EVERY = 15 * 60 * 1000;
+const FREE_EVERY = 1 * 60 * 1000;
+const SPECIAL_EVERY = 3 * 60 * 1000;
 const KEY = 'buddy';
 const SPIN_TIME = 1600;      // ms the roll spins before landing
 const PX = 3;                // screen px per pet pixel: 54px for a house pet, 102px for a legend
@@ -83,6 +83,10 @@ export function initBuddy({ toggle }) {
         <button class="bd-roll" type="button" data-kind="free"><span>roll</span><span class="bd-time"></span></button>
         <button class="bd-roll" type="button" data-kind="special"><span>special</span><span class="bd-time"></span></button>
       </div>
+      <p class="bd-buy">buy with bits:
+        <button type="button" data-buy="free" aria-label="Buy a roll for ${BUY.free} bits">roll ${BUY.free}</button>
+        <button type="button" data-buy="special" aria-label="Buy a special roll for ${BUY.special} bits">special ${BUY.special}</button>
+      </p>
       <p class="bd-odds">odds of rare+: roll ${oddsRare("free")}%, special ${oddsRare("special")}%</p>
       <ul class="bd-grid"></ul>
     </div>`;
@@ -91,6 +95,7 @@ export function initBuddy({ toggle }) {
   const reel = $('.bd-reel'), result = $('.bd-result'), stage = $('.bd-stage');
   const fold = $('.bd-fold'), ready = $('.bd-ready'), owned = $('.bd-owned');
   const rollBtn = { free: $('[data-kind="free"]'), special: $('[data-kind="special"]') };
+  const buyBtn = { free: $('[data-buy="free"]'), special: $('[data-buy="special"]') };
   const grid = $('.bd-grid');
   const care = $('.bd-care'), bitsEl = $('.bd-bits'), renameBtn = $('.bd-rename');
   const lvEl = $('.bd-lv'), perksEl = $('.bd-perks'), nextEl = $('.bd-next'), msg = $('.bd-msg');
@@ -320,6 +325,8 @@ export function initBuddy({ toggle }) {
       const ms = left(kind);
       rollBtn[kind].disabled = ms > 0 || spinning;
       rollBtn[kind].querySelector('.bd-time').textContent = ms > 0 ? mmss(ms) : 'ready';
+      buyBtn[kind].disabled = spinning || state.bits < BUY[kind];
+      buyBtn[kind].title = state.bits < BUY[kind] ? `${BUY[kind]} bits (you have ${state.bits})` : `spend ${BUY[kind]} bits on a ${kind === 'free' ? '' : 'special '}roll now; your timer keeps running`;
       if (ms === 0) any = true;
     }
     ready.textContent = any ? 'roll ready' : '';
@@ -336,10 +343,18 @@ export function initBuddy({ toggle }) {
   }
 
   let spinning = false;
-  function roll(kind) {
-    if (spinning || left(kind) > 0) return;
+  // paid: bought with bits instead of waiting, so the timer isn't touched
+  function roll(kind, paid) {
+    if (spinning) return;
+    if (paid) {
+      if (state.bits < BUY[kind]) return;
+      state.bits -= BUY[kind];
+      bitsEl.textContent = `${state.bits} bits`;
+    } else {
+      if (left(kind) > 0) return;
+      if (kind === 'free') state.lastFree = Date.now(); else state.lastSpecial = Date.now();
+    }
     const won = pick(kind);
-    if (kind === 'free') state.lastFree = Date.now(); else state.lastSpecial = Date.now();
     save();
     spinning = true;
     tickTimers();
@@ -378,6 +393,8 @@ export function initBuddy({ toggle }) {
   }
   rollBtn.free.addEventListener('click', () => roll('free'));
   rollBtn.special.addEventListener('click', () => roll('special'));
+  buyBtn.free.addEventListener('click', () => roll('free', true));
+  buyBtn.special.addEventListener('click', () => roll('special', true));
   fold.addEventListener('click', () => { state.folded = !state.folded; save(); render(); });
   toggle.addEventListener('click', () => { state.on = !state.on; save(); render(); });
 

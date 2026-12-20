@@ -450,6 +450,13 @@ html:not(.js) .buddy-toggle { display: none; }
 .bd-time { font-variant-numeric: tabular-nums; }
 .bd-roll:not(:disabled) .bd-time { color: var(--accent); }
 .bd-odds { font-size: 10.5px; }
+.bd-buy { font-size: 10.5px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.bd-buy button {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--fg);
+  text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px;
+  cursor: pointer;
+}
+.bd-buy button:disabled { color: var(--dim); text-decoration-color: var(--line-strong); cursor: default; }
 .bd-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 0; padding: 0; list-style: none; }
 .bd-cell {
   display: block; width: 100%; aspect-ratio: 1; padding: 2px;
@@ -550,7 +557,7 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
   .hud { display: none; }
   .catbox-meta > span:first-child { display: none; }
   /* room for every tool in the bar: drop the words a symbol already says */
-  .bar-tools { gap: 14px; }
+  .bar-tools { gap: 10px; }
   .tint-name, .theme-label { display: none; }
 }
 

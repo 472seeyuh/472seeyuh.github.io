@@ -13,6 +13,10 @@ export const PERK_EVERY = 5;
 // what one duplicate sells for
 export const SELL = { common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200 };
 
+// what a roll costs in bits, any time, on top of the free ones. On average
+// a spare from a roll sells for about half of this, so bits can't be farmed
+export const BUY = { free: 30, special: 90 };
+
 // bits to go from level L to L + 1: 8 at first, about 220 for the last one,
 // about 2,200 to take a pet from 1 to 25
 export const upgradeCost = (level) => 5 + 3 * level + Math.floor((level * level) / 4);
