@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- EDIT: your name and role -->
+  <title>Your Name — product engineer</title>
+  <meta name="description" content="Your Name is a product engineer who builds tools that get out of the way.">
+  <meta property="og:title" content="Your Name — product engineer">
+  <meta property="og:description" content="Selected work, a lab, and how to reach me.">
+  <meta property="og:type" content="website">
+  <meta name="color-scheme" content="dark light">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23ff4d1a' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=Martian+Mono:wdth,wght@75..112.5,300..600&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Runs before paint: pick the theme, and hide unbuilt parts only if the swarm will build them.
+    (function () {
+      var d = document.documentElement, t;
+      try { t = localStorage.getItem('theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      d.dataset.theme = t;
+      // a buddy tint (js/tint.js), applied now so the page doesn't flash untinted
+      try {
+        var n = JSON.parse(localStorage.getItem('tint') || 'null');
+        if (n && /^[a-z]+$/.test(n.id) && /^#[0-9a-f]{6}$/i.test(n.color)) { d.dataset.tint = n.id; d.style.setProperty('--tint', n.color); }
+      } catch (e) {}
+      d.classList.add('js');
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        d.classList.add('build-on');
+        // Safety net: if the scripts never start, show everything.
+        setTimeout(function () { if (!window.__swarmReady) d.classList.remove('build-on'); }, 2500);
+      }
+    })();
+  </script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="bar">
+    <a class="bar-name" href="#top">your name</a>
+    <nav class="bar-nav" aria-label="Sections">
+      <a href="#work"><span>01</span>work</a>
+      <a href="#about"><span>02</span>about</a>
+      <a href="#contact"><span>03</span>contact</a>
+    </nav>
+    <div class="bar-tools">
+      <button class="build-meter" type="button" hidden title="Finish building now">build <span class="build-pct">0%</span></button>
+      <button class="buddy-toggle" type="button" aria-pressed="false" title="Turn buddies on or off">buddy <span class="buddy-state">off</span></button>
+      <button class="tint-toggle" type="button" aria-haspopup="listbox" aria-expanded="false" title="Tint the site with a buddy's color">tint <span class="tint-name">none</span></button>
+      <button class="theme-toggle" type="button"><span class="theme-dot" aria-hidden="true"></span><span class="theme-label">dark</span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ HERO ============ -->
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <canvas class="particles" aria-hidden="true"></canvas>
+      <div class="hero-copy">
+        <h1 id="hero-title" data-build="type">Your Name</h1>
+        <p class="hero-sub" data-build>Product engineer. I build tools that get out of the way. Currently at Company, in Portland.</p>
+      </div>
+      <dl class="hud mono" data-build>
+        <div><dt>shape</dt><dd class="hud-shape" data-live>01/05 icosahedron</dd></div>
+        <div><dt>integrity</dt><dd><span class="hud-int" data-live>100%</span><span class="meter" aria-hidden="true"><i class="hud-bar"></i></span></dd></div>
+        <div><dt>particles</dt><dd><label class="knob"><input class="slider" type="range" name="particles" min="5000" max="300000" step="5000" value="150000" aria-label="Number of particles"><b class="hud-count" data-live>150,000</b></label></dd></div>
+      </dl>
+    </section>
+
+    <!-- ============ WORK ============ -->
+    <section class="section" id="work" aria-labelledby="work-title">
+      <header class="section-head">
+        <p class="idx mono" data-build>01 / work</p>
+        <h2 id="work-title" data-build="type">Selected work</h2>
+      </header>
+      <!-- EDIT: one <li> per project -->
+      <ol class="projects">
+        <li data-build>
+          <a class="project" href="#">
+            <span class="p-idx mono">01</span>
+            <span class="p-name">Ledger</span>
+            <span class="p-desc">Budgeting that sorts your spending without asking for your bank password.</span>
+            <span class="p-meta mono">2026 · lead engineer</span>
+            <span class="p-arrow" aria-hidden="true">↗</span>
+          </a>
+        </li>
+        <li data-build>
+          <a class="project" href="#">
+            <span class="p-idx mono">02</span>
+            <span class="p-name">Trailhead</span>
+            <span class="p-desc">Hiking maps that work with no signal and sync once you're back in range.</span>
+            <span class="p-meta mono">2025 · solo</span>
+            <span class="p-arrow" aria-hidden="true">↗</span>
+          </a>
+        </li>
+        <li data-build>
+          <a class="project" href="#">
+            <span class="p-idx mono">03</span>
+            <span class="p-name">Specimen</span>
+            <span class="p-desc">Compare typefaces side by side with your own text, in the browser.</span>
+            <span class="p-meta mono">2024 · open source</span>
+            <span class="p-arrow" aria-hidden="true">↗</span>
+          </a>
+        </li>
+        <li data-build>
+          <a class="project" href="#">
+            <span class="p-idx mono">04</span>
+            <span class="p-name">Quiet Hours</span>
+            <span class="p-desc">A menu bar app that holds your notifications until you finish what you're doing.</span>
+            <span class="p-meta mono">2023 · side project</span>
+            <span class="p-arrow" aria-hidden="true">↗</span>
+          </a>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============ INTERJECTION: a box of cats, unannounced ============ -->
+    <div class="interjection">
+      <div class="catbox" data-build="cats" role="img" aria-label="A box of cat emojis that bounce when your cursor runs into them"></div>
+      <div class="catbox-meta mono" data-build>
+        <span>box/0x2a</span>
+        <label class="knob"><span>cats</span><input class="slider" type="range" name="cats" min="0" max="1000" step="1" value="402"><b class="cat-count" data-live>60</b></label>
+        <span>hits <b class="cat-hits" data-live>0</b></span>
+      </div>
+    </div>
+
+    <!-- ============ ABOUT ============ -->
+    <section class="section" id="about" aria-labelledby="about-title">
+      <header class="section-head">
+        <p class="idx mono" data-build>02 / about</p>
+        <h2 id="about-title" data-build="type">About</h2>
+      </header>
+      <div class="about">
+        <p class="about-lead" data-build>I started out designing posters for bands, got curious about how websites worked, and never stopped. Now I spend my time on interfaces and the small details that make software feel trustworthy.</p>
+        <dl class="facts mono" data-build>
+          <div><dt>based in</dt><dd>portland, or<br>45.52° n 122.68° w</dd></div>
+          <div><dt>good at</dt><dd>front-end, design systems, fast prototypes</dd></div>
+          <div><dt>before</dt><dd>startup co.<br>big corp</dd></div>
+          <div><dt>off the clock</dt><dd>climbing, film photography</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <!-- ============ CONTACT ============ -->
+    <section class="section contact" id="contact" aria-labelledby="contact-title">
+      <header class="section-head">
+        <p class="idx mono" data-build>03 / contact</p>
+        <h2 id="contact-title" data-build="type">Say hello</h2>
+      </header>
+      <!-- EDIT: your email and links -->
+      <a class="email" href="mailto:hello@yourname.com" data-build>hello@yourname.com</a>
+      <ul class="links mono" data-build>
+        <li><a href="https://github.com/your-username">github</a></li>
+        <li><a href="https://www.linkedin.com/in/your-username">linkedin</a></li>
+        <li><a href="https://bsky.app/profile/your-username">bluesky</a></li>
+        <li><a href="resume.pdf">résumé.pdf</a></li>
+      </ul>
+    </section>
+
+    <!-- ============ INTERJECTION: a double pendulum, unannounced ============ -->
+    <div class="interjection interjection-end">
+      <div class="pendbox" data-build="pendulum" role="img" aria-label="Rainbow double pendulums, launched a tiny angle apart, drifting apart chaotically; click inside the circle to launch them from there"></div>
+      <div class="catbox-meta pend-meta mono" data-build>
+        <span>box/0x2b</span>
+        <label class="knob"><span>gravity</span><input class="slider" type="range" name="gravity" min="0.1" max="3" step="0.05" value="0.4"><b class="pend-g" data-live>0.40×</b></label>
+        <label class="knob"><span>pendulums</span><input class="slider" type="range" name="pendulums" min="0" max="10000" step="1" value="3333"><b class="pend-count" data-live>10</b></label>
+        <label class="knob"><span>apart</span><input class="slider" type="range" name="apart" min="0" max="600" step="1" value="300"><b class="pend-apart" data-live>0.001°</b></label>
+        <span>spread <b class="pend-spread" data-live>0px</b></span>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot mono" data-build>
+    <span>© <span class="year">2026</span> your name</span>
+    <span>assembled by six agents and one human</span>
+  </footer>
+</body>
+</html>
