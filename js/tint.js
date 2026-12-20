@@ -6,14 +6,17 @@
 // The menu sits next to the light/dark toggle; locked tints show as ???
 // until you roll that buddy. The choice is saved in localStorage, and the
 // little script in <head> applies it before the page paints.
+//
+// Levelling a buddy up upgrades its tint: every 5 levels adds a perk (see
+// js/progress.js), listed in data-tint-perks on <html> for the CSS and
+// scripts that draw them.
 
 import { PETS } from './pets.js';
+import { readBuddy, levelOf, perksAt, nameOf } from './progress.js';
 
 const KEY = 'tint';
 
-const owned = () => {
-  try { return JSON.parse(localStorage.getItem('buddy') || '{}').owned || {}; } catch { return {}; }
-};
+const owned = () => readBuddy().owned || {};
 
 export function initTint({ button }) {
   const root = document.documentElement;
@@ -31,17 +34,21 @@ export function initTint({ button }) {
   let current = 'none';
   function apply(id) {
     const pet = PETS.find((p) => p.id === id);
+    const buddy = readBuddy();
     if (pet) {
+      const perks = perksAt(levelOf(buddy, pet.id)).map((k) => k.id).join(' ');
       root.style.setProperty('--tint', pet.tint);
       root.dataset.tint = pet.id;
-      try { localStorage.setItem(KEY, JSON.stringify({ id: pet.id, color: pet.tint })); } catch {}
+      if (perks) root.dataset.tintPerks = perks; else delete root.dataset.tintPerks;
+      try { localStorage.setItem(KEY, JSON.stringify({ id: pet.id, color: pet.tint, perks })); } catch {}
     } else {
       root.style.removeProperty('--tint');
       delete root.dataset.tint;
+      delete root.dataset.tintPerks;
       try { localStorage.removeItem(KEY); } catch {}
     }
     current = pet ? pet.id : 'none';
-    label.textContent = pet ? pet.name.toLowerCase() : 'none';
+    label.textContent = pet ? nameOf(buddy, pet.id).toLowerCase() : 'none';
     button.setAttribute('aria-label', `Tint: ${label.textContent}`);
   }
   // keep a saved tint only if its buddy is still in the collection
@@ -51,8 +58,11 @@ export function initTint({ button }) {
   // ---- the menu
   let items = [], active = -1;
   function build() {
-    const have = owned();
-    const list = [{ id: 'none', name: 'none', open: true }, ...PETS.map((p) => ({ id: p.id, name: p.name, tint: p.tint, open: !!have[p.id] }))];
+    const buddy = readBuddy(), have = buddy.owned || {};
+    const list = [{ id: 'none', name: 'none', open: true }, ...PETS.map((p) => ({
+      id: p.id, name: nameOf(buddy, p.id), tint: p.tint, open: !!have[p.id],
+      perks: perksAt(levelOf(buddy, p.id)).length,
+    }))];
     const n = list.filter((t) => t.open).length - 1;
     menu.innerHTML = `<li class="tm-head" role="presentation">tints ${n}/${PETS.length}</li>`;
     items = list.map((t) => {
@@ -61,10 +71,19 @@ export function initTint({ button }) {
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', String(t.id === current));
       if (!t.open) li.setAttribute('aria-disabled', 'true');
-      li.innerHTML =
-        `<span class="tm-sw"${t.open && t.tint ? ` style="--sw: ${t.tint}"` : ''}></span>` +
-        `<span>${t.open ? t.name.toLowerCase() : '???'}</span>` +
-        `<span class="tm-note">${t.id === current ? 'on' : t.open ? '' : 'locked'}</span>`;
+      // built with textContent: names are typed in by the visitor
+      const sw = document.createElement('span');
+      sw.className = 'tm-sw';
+      if (t.open && t.tint) sw.style.setProperty('--sw', t.tint);
+      const nm = document.createElement('span');
+      nm.className = 'tm-name';
+      nm.textContent = t.open ? t.name.toLowerCase() : '???';
+      const nt = document.createElement('span');
+      nt.className = 'tm-note';
+      const tier = t.open && t.perks ? `+${t.perks}` : '';
+      nt.textContent = t.id === current ? ['on', tier].filter(Boolean).join(' ') : t.open ? tier : 'locked';
+      if (t.perks) li.title = `${t.perks} tint perk${t.perks > 1 ? 's' : ''}`;
+      li.append(sw, nm, nt);
       li.addEventListener('click', () => { if (t.open) { apply(t.id); close(true); } });
       li.addEventListener('pointermove', () => { if (t.open) focusItem(items.indexOf(li)); });
       menu.append(li);
@@ -112,4 +131,9 @@ export function initTint({ button }) {
 
   // a new buddy: its tint is ready to pick
   document.addEventListener('buddy:new', () => { if (!menu.hidden) build(); });
+  // renamed, levelled up, or sold its last copy: refresh the label and perks
+  document.addEventListener('buddy:change', () => {
+    apply(current !== 'none' && owned()[current] ? current : 'none');
+    if (!menu.hidden) build();
+  });
 }

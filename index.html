@@ -25,7 +25,10 @@
       // a buddy tint (js/tint.js), applied now so the page doesn't flash untinted
       try {
         var n = JSON.parse(localStorage.getItem('tint') || 'null');
-        if (n && /^[a-z]+$/.test(n.id) && /^#[0-9a-f]{6}$/i.test(n.color)) { d.dataset.tint = n.id; d.style.setProperty('--tint', n.color); }
+        if (n && /^[a-z]+$/.test(n.id) && /^#[0-9a-f]{6}$/i.test(n.color)) {
+          d.dataset.tint = n.id; d.style.setProperty('--tint', n.color);
+          if (typeof n.perks === 'string' && /^[a-z ]+$/.test(n.perks)) d.dataset.tintPerks = n.perks;
+        }
       } catch (e) {}
       d.classList.add('js');
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {

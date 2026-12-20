@@ -46,6 +46,21 @@
   --line-strong: color-mix(in oklab, color-mix(in oklab, #17171c 60%, var(--tint)) 42%, transparent);
 }
 
+/* Tint perks (js/progress.js): every 5 levels a buddy's tint gains one.
+   tint.js lists the ones the current tint has in data-tint-perks. */
+/* lv 5, accents: the orange highlight becomes the tint (a little deeper on
+   the light theme, so it still reads against the pale background) */
+:root[data-tint-perks~="accents"] { --accent: var(--tint); scrollbar-color: var(--tint) transparent; }
+:root[data-theme="light"][data-tint-perks~="accents"] { --accent: color-mix(in oklab, var(--tint) 72%, #17171c); }
+/* lv 10, grids: dot grids, box borders and section numbers */
+:root[data-tint-perks~="grids"] :is(.catbox, .pendbox) {
+  border-color: color-mix(in oklab, var(--tint) 70%, transparent);
+  background-image: radial-gradient(color-mix(in oklab, var(--tint) 75%, transparent) 1.2px, transparent 1.4px);
+}
+:root[data-tint-perks~="grids"] :is(.idx, .p-idx) { color: var(--tint); }
+/* lv 15 (footprints) is in js/buddy.js, lv 20 (dust) in js/perks.js,
+   lv 25 (crown) in js/particles.js and js/buddy.js */
+
 /* ---------- Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--bg); scroll-behavior: smooth; }
@@ -98,6 +113,7 @@ p, h1, h2, dl, dd { margin: 0; }
 .tint-toggle::after { content: "▾"; opacity: 0.6; }
 .tint-toggle[aria-expanded="true"]::after { content: "▴"; }
 .bar .tint-toggle { gap: 6px; }
+.tint-name { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:not(.js) .tint-toggle { display: none; }
 
 /* the tint menu (js/tint.js) hangs under the bar, outside its blend mode */
@@ -120,6 +136,7 @@ html:not(.js) .tint-toggle { display: none; }
 .tint-menu [aria-disabled="true"] { color: var(--dim); cursor: default; }
 .tm-sw { width: 10px; height: 10px; border: 1px solid var(--line-strong); background: var(--sw, transparent); }
 .tm-note { color: var(--dim); }
+.tm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Hero ---------- */
 .hero { position: relative; height: 100vh; height: 100svh; min-height: 600px; overflow: hidden; }
@@ -368,6 +385,7 @@ html:not(.js) .buddy-toggle { display: none; }
 .is-folded .bd-fold::after { content: " +"; }
 .bd-ready { flex: 1; color: var(--accent); }
 .bd-owned { color: var(--fg); }
+.bd-bits { color: var(--dim); font-variant-numeric: tabular-nums; }
 .is-folded .bd-body { display: none; }
 .bd-body { display: grid; gap: 10px; padding: 10px; border-top: 1px solid var(--line); }
 .bd-stage { display: flex; align-items: center; gap: 12px; }
@@ -377,7 +395,47 @@ html:not(.js) .buddy-toggle { display: none; }
   image-rendering: pixelated;
   transition: border-color 0.6s;
 }
+.bd-info { display: grid; gap: 4px; min-width: 0; justify-items: start; }
 .bd-result { display: grid; gap: 2px; min-width: 0; }
+.bd-result b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.bd-rename {
+  padding: 0; border: 0; background: none; font: inherit; color: var(--dim);
+  text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px;
+  cursor: pointer;
+}
+.bd-rename:hover { color: var(--fg); }
+.bd-name-input {
+  width: 100%; padding: 2px 4px; margin: -3px 0 0 -5px;
+  border: 1px solid var(--line-strong); background: var(--bg); color: var(--fg);
+  font: 500 13px var(--mono);
+}
+.bd-name-input:focus { outline: none; border-color: var(--accent); }
+.bd-care { display: grid; gap: 8px; }
+.bd-care[hidden] { display: none; }
+.bd-level { display: flex; align-items: center; gap: 10px; }
+.bd-lv { color: var(--fg); font-variant-numeric: tabular-nums; min-width: 5ch; }
+.bd-perks { display: flex; gap: 3px; }
+.bd-perks i { width: 10px; height: 6px; border: 1px solid var(--line-strong); }
+.bd-perks i.on { background: var(--perk, var(--fg)); border-color: var(--perk, var(--fg)); }
+.bd-next { flex: 1; text-align: right; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bd-act {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--line-strong); background: none;
+  color: var(--fg); font: inherit; cursor: pointer;
+  transition: border-color 0.2s;
+}
+.bd-act:hover:not(:disabled) { border-color: var(--accent); }
+.bd-act:disabled { color: var(--dim); border-color: var(--line); cursor: default; }
+.bd-act:not(:disabled) .bd-cost { color: var(--accent); }
+.bd-msg { min-height: 1.4em; font-size: 10.5px; color: var(--fg); }
+.bd-msg:empty { display: none; }
+.bd-cell { position: relative; }
+.bd-cell.has-spares::after {
+  content: ""; position: absolute; top: 2px; right: 2px;
+  width: 4px; height: 4px; background: var(--accent);
+}
 .bd-result b { color: var(--fg); font-weight: 500; font-size: 13px; }
 .bd-rolls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bd-roll {
@@ -431,6 +489,23 @@ html:not(.js) .buddy-toggle { display: none; }
 }
 .buddy-say.is-on { opacity: 1; }
 .buddy-pet.is-held { cursor: grabbing; }
+.perk-dust { position: fixed; inset: 0; z-index: 52; pointer-events: none; }
+.perk-dust[hidden] { display: none; }
+.buddy-crown {
+  position: fixed; left: 0; top: 0; z-index: 54;
+  transform-origin: 0 0; image-rendering: pixelated;
+  pointer-events: none; will-change: transform;
+}
+.buddy-crown[hidden] { display: none; }
+/* footprints (tint perk): fixed pixels that fade where the buddy walked */
+.buddy-print {
+  position: fixed; left: 0; top: 0; z-index: 53;
+  width: 6px; height: 3px; margin-left: -3px;
+  background: var(--tint, var(--fg));
+  pointer-events: none;
+  animation: buddy-print 2.6s steps(6) forwards;
+}
+@keyframes buddy-print { from { opacity: 0.85; } to { opacity: 0; } }
 html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-select: none; }
 
 /* ==========================================================
@@ -454,7 +529,7 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
    pinned to it (.wipe-pinned) until the wave arrives. The top bar inverts itself against whatever is under it,
    so it goes on top too. */
 .theme-wiping :is(.cat-canvas, .pend-canvas) { z-index: 91; }
-.theme-wiping :is(.swarm, .buddy-pet) { z-index: 91; }
+.theme-wiping :is(.swarm, .buddy-pet, .buddy-crown, .perk-dust) { z-index: 91; }
 .theme-wiping .wipe-pinned { z-index: 92; }
 .theme-wiping .bar { z-index: 93; }
 

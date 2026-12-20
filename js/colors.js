@@ -27,6 +27,6 @@ export function cssColor(name) {
 // Call back whenever the theme or tint changes.
 export function onColorChange(cb) {
   new MutationObserver(cb).observe(document.documentElement, {
-    attributes: true, attributeFilter: ['data-theme', 'data-tint', 'style'],
+    attributes: true, attributeFilter: ['data-theme', 'data-tint', 'data-tint-perks', 'style'],
   });
 }

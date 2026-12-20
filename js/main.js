@@ -5,6 +5,7 @@ import { initCats, MAX_CATS } from './cats.js';
 import { initPendulum, COUNT as PEND_COUNT, MAX_COUNT as PEND_MAX, SPREAD as PEND_SPREAD, GRAVITY as PEND_GRAVITY, START_GRAVITY as PEND_START_G } from './pendulum.js';
 import { initBuddy } from './buddy.js';
 import { initTint } from './tint.js';
+import { initPerks } from './perks.js';
 import { slider } from './slider.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -111,3 +112,4 @@ const buddyOk = safely('buddy', () => { initBuddy({ toggle: $('.buddy-toggle') }
 if (!buddyOk) $('.buddy-toggle').hidden = true;
 const tintOk = safely('tint', () => { initTint({ button: $('.tint-toggle') }); return true; });
 if (!tintOk) $('.tint-toggle').hidden = true;
+safely('perks', initPerks);

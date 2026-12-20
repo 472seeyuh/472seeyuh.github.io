@@ -9,13 +9,18 @@
 // show up bigger (PX screen pixels per pet pixel), and each one you own
 // unlocks its color as a tint for the site (js/tint.js).
 //
+// You can rename your buddy, sell spare copies of a pet for bits, and spend
+// bits to level pets up to 25; every 5 levels its tint gains a perk (the
+// rules are in js/progress.js). A level 25 buddy wears a crown.
+//
 // The "buddy" button in the top bar turns the whole thing on and off.
-// Everything (collection, timers, on/off) is saved in this browser's
-// localStorage, so the timers keep running across visits.
+// Everything (collection, names, levels, bits, timers, on/off) is saved in
+// this browser's localStorage, so the timers keep running across visits.
 
 import { PETS, RARITIES, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
+import { MAX_LEVEL, PERKS, PERK_EVERY, SELL, upgradeCost, levelOf, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 5 * 60 * 1000;
 const SPECIAL_EVERY = 15 * 60 * 1000;
@@ -33,12 +38,15 @@ function load() {
   try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return defaults(); }
 }
 function defaults() {
-  return { on: true, folded: innerWidth < 600, owned: {}, active: null, lastFree: 0, lastSpecial: 0 };
+  return { on: true, folded: innerWidth < 600, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, levels: {}, names: {} };
 }
 
 export function initBuddy({ toggle }) {
   const state = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
+  // tell the tint menu (and anything else) that names, levels or the collection changed
+  const changed = () => { save(); document.dispatchEvent(new CustomEvent('buddy:change')); };
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---- the dock: rolls, result, collection
   const dock = document.createElement('section');
@@ -48,12 +56,28 @@ export function initBuddy({ toggle }) {
     <div class="bd-head">
       <button class="bd-fold" type="button" aria-expanded="true">buddies</button>
       <span class="bd-ready"></span>
+      <span class="bd-bits" title="bits: sell spare pets for them, spend them on levels"></span>
       <span class="bd-owned"></span>
     </div>
     <div class="bd-body">
       <div class="bd-stage">
         <canvas class="bd-reel" aria-hidden="true"></canvas>
-        <p class="bd-result" aria-live="polite"><b>no buddy yet</b><span>roll to get one</span></p>
+        <div class="bd-info">
+          <p class="bd-result" aria-live="polite"><b>no buddy yet</b><span>roll to get one</span></p>
+          <button class="bd-rename" type="button" hidden>rename</button>
+        </div>
+      </div>
+      <div class="bd-care" hidden>
+        <div class="bd-level">
+          <span class="bd-lv"></span>
+          <span class="bd-perks" role="img"></span>
+          <span class="bd-next"></span>
+        </div>
+        <div class="bd-acts">
+          <button class="bd-act" type="button" data-act="upgrade"><span>level up</span><span class="bd-cost"></span></button>
+          <button class="bd-act" type="button" data-act="sell"><span>sell</span><span class="bd-cost"></span></button>
+        </div>
+        <p class="bd-msg" aria-live="polite"></p>
       </div>
       <div class="bd-rolls">
         <button class="bd-roll" type="button" data-kind="free"><span>roll</span><span class="bd-time"></span></button>
@@ -68,6 +92,10 @@ export function initBuddy({ toggle }) {
   const fold = $('.bd-fold'), ready = $('.bd-ready'), owned = $('.bd-owned');
   const rollBtn = { free: $('[data-kind="free"]'), special: $('[data-kind="special"]') };
   const grid = $('.bd-grid');
+  const care = $('.bd-care'), bitsEl = $('.bd-bits'), renameBtn = $('.bd-rename');
+  const lvEl = $('.bd-lv'), perksEl = $('.bd-perks'), nextEl = $('.bd-next'), msg = $('.bd-msg');
+  const actBtn = { upgrade: $('[data-act="upgrade"]'), sell: $('[data-act="sell"]') };
+  perksEl.innerHTML = PERKS.map(() => '<i></i>').join('');
 
   // one cell per pet: owned ones in color, the rest as silhouettes
   const cells = PETS.map((pet) => {
@@ -96,6 +124,30 @@ export function initBuddy({ toggle }) {
   pet.className = 'buddy-pet';
   pet.setAttribute('aria-hidden', 'true');
   document.body.append(pet);
+  // a level 25 buddy wears a little pixel crown, drawn on its own canvas and
+  // moved with the same transform as the buddy so it tilts and flips along
+  const crown = document.createElement('canvas');
+  crown.className = 'buddy-crown';
+  crown.setAttribute('aria-hidden', 'true');
+  crown.hidden = true;
+  paintCrown(crown);
+  crown.style.width = `${crown.width * PX}px`;
+  crown.style.height = `${crown.height * PX}px`;
+  document.body.append(crown);
+  let crownAt = [0, 0];
+  function placeCrown() {
+    // on top of its head: the highest pixels in the middle third of the sprite
+    const { size, data } = petPixels(byId[state.active]);
+    for (let r = 0; r < size; r++) {
+      const xs = [];
+      for (let c = Math.floor(size / 3); c < Math.ceil((size * 2) / 3); c++) if (data[(r * size + c) * 4 + 3]) xs.push(c);
+      if (xs.length) {
+        const cx = xs.reduce((a, b) => a + b, 0) / xs.length + 0.5;
+        crownAt = [(cx - crown.width / 2) * PX, (r + 2 - crown.height) * PX];
+        return;
+      }
+    }
+  }
   const say = document.createElement('span');
   say.className = 'buddy-say mono';
   say.setAttribute('aria-hidden', 'true');
@@ -122,8 +174,10 @@ export function initBuddy({ toggle }) {
       paintPet(c, p, have ? null : shade);
       b.disabled = !have;
       b.classList.toggle('is-active', state.active === p.id);
-      b.title = have ? `${p.name} · ${p.rarity}${have > 1 ? ` · ×${have}` : ''}` : `??? · ${p.rarity}`;
-      b.setAttribute('aria-label', have ? `${p.name}, ${p.rarity}${state.active === p.id ? ', your buddy' : ''}` : `not found yet, ${p.rarity}`);
+      const nm = nameOf(state, p.id), lv = levelOf(state, p.id);
+      b.title = have ? `${nm} · ${p.rarity} · lv ${lv}${have > 1 ? ` · ${have - 1} spare` : ''}` : `??? · ${p.rarity}`;
+      b.setAttribute('aria-label', have ? `${nm}, ${p.rarity}, level ${lv}${have > 1 ? `, ${have - 1} spare` : ''}${state.active === p.id ? ', your buddy' : ''}` : `not found yet, ${p.rarity}`);
+      b.classList.toggle('has-spares', have > 1);
     }
     if (state.active) {
       paintPet(pet, byId[state.active]);
@@ -131,19 +185,128 @@ export function initBuddy({ toggle }) {
       SIZE = petPixels(byId[state.active]).size * PX;
       pet.style.width = pet.style.height = `${SIZE}px`;
       y += was - SIZE;   // a bigger buddy grows upward, feet where they were
+      placeCrown();
     }
-    if (state.active && !spinning) {
+    crown.hidden = pet.hidden || !state.active || levelOf(state, state.active) < MAX_LEVEL;
+    if (state.active && !spinning && !editing) {
       paintPet(reel, byId[state.active]);
       if (!result.dataset.fresh) showResult(byId[state.active], null);
     }
+    bitsEl.textContent = `${state.bits} bits`;
+    renderCare();
     tickTimers();
     running ? null : start();
   }
 
   function showResult(p, note) {
     const res = petPixels(p).size - 2;
-    result.innerHTML = `<b>${p.name}</b><span class="r-${p.rarity}">${p.rarity} · ${res}×${res}</span>${note ? `<span>${note}${note === 'new' ? ' · tint unlocked' : ''}</span>` : ''}`;
+    const nm = nameOf(state, p.id), renamed = nm !== p.name;
+    result.innerHTML =
+      `<b>${esc(nm)}</b>` +
+      `<span class="r-${p.rarity}">${renamed ? `${p.name.toLowerCase()} · ` : ''}${p.rarity} · ${res}×${res}</span>` +
+      (note ? `<span>${note}${note === 'new' ? ' · tint unlocked' : ''}</span>` : '');
   }
+
+  // ---- looking after the active buddy: level, perks, level up, sell, rename
+  function renderCare() {
+    const id = state.active;
+    care.hidden = !id || spinning;
+    renameBtn.hidden = !id || spinning || editing;
+    if (!id) return;
+    const p = byId[id], lv = levelOf(state, id), n = perksAt(lv).length;
+    perksEl.style.setProperty('--perk', p.tint);
+    lvEl.textContent = lv >= MAX_LEVEL ? `lv ${lv} max` : `lv ${lv}`;
+    [...perksEl.children].forEach((i, k) => {
+      i.classList.toggle('on', k < n);
+      i.title = `${PERKS[k].name} (lv ${(k + 1) * PERK_EVERY}): ${PERKS[k].about}`;
+    });
+    perksEl.setAttribute('aria-label', `tint perks: ${n} of ${PERKS.length}${n ? ` (${perksAt(lv).map((k) => k.name).join(', ')})` : ''}`);
+    nextEl.textContent = n < PERKS.length ? `${PERKS[n].name} at lv ${(n + 1) * PERK_EVERY}` : 'all perks';
+    nextEl.title = n < PERKS.length ? `next tint perk: ${PERKS[n].about}` : '';
+    const cost = upgradeCost(lv);
+    actBtn.upgrade.disabled = lv >= MAX_LEVEL || state.bits < cost;
+    actBtn.upgrade.querySelector('.bd-cost').textContent = lv >= MAX_LEVEL ? 'max' : String(cost);
+    actBtn.upgrade.title = lv >= MAX_LEVEL ? 'already level 25' : `level ${lv + 1} for ${cost} bits${state.bits < cost ? ` (you have ${state.bits})` : ''}`;
+    const spare = (state.owned[id] || 0) - 1;
+    actBtn.sell.disabled = spare < 1;
+    actBtn.sell.querySelector('.bd-cost').textContent = spare < 1 ? 'none' : `+${SELL[p.rarity]}`;
+    actBtn.sell.title = spare < 1 ? 'roll this pet again to get a spare' : `sell 1 of ${spare} spare ${p.name}${spare > 1 ? 's' : ''} for ${SELL[p.rarity]} bits`;
+  }
+  let msgTimer = 0;
+  function note(text) {
+    msg.textContent = text;
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(() => { msg.textContent = ''; }, 4000);
+  }
+  actBtn.upgrade.addEventListener('click', () => {
+    const id = state.active;
+    if (!id || spinning) return;
+    const lv = levelOf(state, id), cost = upgradeCost(lv);
+    if (lv >= MAX_LEVEL || state.bits < cost) return;
+    state.bits -= cost;
+    state.levels = { ...state.levels, [id]: lv + 1 };
+    const gained = perksAt(lv + 1).length > perksAt(lv).length ? PERKS[perksAt(lv + 1).length - 1] : null;
+    changed();
+    render();
+    if (lv + 1 === MAX_LEVEL) note(`level 25! ${nameOf(state, id)} earned a crown, and its tint has every perk`);
+    else if (gained) note(`level ${lv + 1}: new tint perk, ${gained.name}: ${gained.about}`);
+    else note(`level ${lv + 1}`);
+    hop(gained || lv + 1 === MAX_LEVEL ? `lv ${lv + 1}!` : null);
+  });
+  actBtn.sell.addEventListener('click', () => {
+    const id = state.active;
+    if (!id || spinning || (state.owned[id] || 0) < 2) return;
+    const value = SELL[byId[id].rarity];
+    state.owned[id] -= 1;
+    state.bits += value;
+    changed();
+    render();
+    const left = state.owned[id] - 1;
+    note(`sold a spare for ${value} bits${left ? `, ${left} spare left` : ''}`);
+  });
+
+  // rename: the name turns into a text field; enter saves, escape cancels
+  let editing = false;
+  renameBtn.addEventListener('click', () => {
+    const id = state.active;
+    if (!id || spinning) return;
+    editing = true;
+    renameBtn.hidden = true;
+    result.innerHTML = '';
+    const input = document.createElement('input');
+    input.className = 'bd-name-input';
+    input.type = 'text';
+    input.maxLength = MAX_NAME;
+    input.value = nameOf(state, id);
+    input.setAttribute('aria-label', `New name for ${byId[id].name}`);
+    input.spellcheck = false;
+    const hint = document.createElement('span');
+    hint.textContent = 'enter to save · empty resets';
+    result.append(input, hint);
+    input.focus();
+    input.select();
+    let done = false;
+    const finish = (keep) => {
+      if (done) return;
+      done = true;
+      editing = false;
+      if (keep) {
+        const name = cleanName(input.value);
+        const names = { ...state.names };
+        if (!name || name === byId[id].name) delete names[id]; else names[id] = name;
+        state.names = names;
+        changed();
+      }
+      delete result.dataset.fresh;
+      render();
+      renameBtn.focus();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+    });
+    input.addEventListener('blur', () => finish(true));
+  });
 
   // ---- timers
   const left = (kind) => {
@@ -183,6 +346,7 @@ export function initBuddy({ toggle }) {
     result.dataset.fresh = '1';
     result.innerHTML = '<b>rolling…</b><span>&nbsp;</span>';
     stage.className = 'bd-stage';
+    renderCare();
     const land = () => {
       spinning = false;
       const count = (state.owned[won.id] || 0) + 1;
@@ -190,8 +354,9 @@ export function initBuddy({ toggle }) {
       state.active = won.id;
       save();
       if (count === 1) document.dispatchEvent(new CustomEvent('buddy:new', { detail: won }));
+      changed();
       paintPet(reel, won);
-      showResult(won, count === 1 ? 'new' : `×${count}`);
+      showResult(won, count === 1 ? 'new' : `spare · sell for ${SELL[won.rarity]} bits`);
       stage.classList.add(`hit-${won.rarity}`);
       render();
       if (!pet.hidden) hop();
@@ -305,13 +470,28 @@ export function initBuddy({ toggle }) {
       `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) ` +
       `translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) translate(${(-ox).toFixed(1)}px, ${(-oy).toFixed(1)}px) ` +
       `translate(${SIZE / 2}px, ${SIZE}px) scale(${dir * (2 - sy)}, ${sy}) translate(${-SIZE / 2}px, ${-SIZE}px)`;
+    if (!crown.hidden) crown.style.transform = `${pet.style.transform} translate(${crownAt[0].toFixed(1)}px, ${crownAt[1].toFixed(1)}px)`;
+    // footprints tint perk: a pixel print every few steps, left then right
+    if (mode === 'walk' && !reduced && document.documentElement.dataset.tintPerks?.includes('footprints')) {
+      stepDist += SPEED * dt;
+      if (stepDist > 16) { stepDist = 0; footprint(x + SIZE / 2 + (stepSide = -stepSide) * 5, y + SIZE - 3); }
+    }
     if (say.classList.contains('is-on')) say.style.transform = `translate(${(x + SIZE / 2).toFixed(1)}px, ${(y - lift - 8).toFixed(1)}px) translate(-50%, -100%)`;
   }
+  let stepDist = 0, stepSide = 1;
+  function footprint(fx, fy) {
+    const f = document.createElement('i');
+    f.className = 'buddy-print';
+    f.setAttribute('aria-hidden', 'true');
+    f.style.transform = `translate(${Math.round(fx)}px, ${Math.round(fy)}px)`;
+    f.addEventListener('animationend', () => f.remove());
+    document.body.append(f);
+  }
   let sayTimer = 0;
-  function hop() {
+  function hop(text) {
     jump = reduced ? 0 : 0.45;
     if (!state.active) return;
-    say.textContent = byId[state.active].name;
+    say.textContent = typeof text === 'string' ? text : `${nameOf(state, state.active)} · lv ${levelOf(state, state.active)}`;
     say.classList.add('is-on');
     clearTimeout(sayTimer);
     sayTimer = setTimeout(() => say.classList.remove('is-on'), 1400);
@@ -356,6 +536,24 @@ export function initBuddy({ toggle }) {
   addEventListener('resize', () => { if (mode === 'rest') ({ x, y } = home()); });
 
   render();
+}
+
+// the crown: g gold, l light gold, r ruby, d dark gold; outlined like the pets
+function paintCrown(canvas) {
+  const rows = ['g..g..g', 'gg.l.gg', 'glggglg', 'grglgrg', 'ddddddd'];
+  const col = { g: '#ffc83a', l: '#fff0a0', r: '#ff4d6d', d: '#d8961a' };
+  const w = rows[0].length + 2, h = rows.length + 2;
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const at = (x, y) => rows[y - 1] && rows[y - 1][x - 1] && rows[y - 1][x - 1] !== '.';
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (at(x, y)) ctx.fillStyle = col[rows[y - 1][x - 1]];
+      else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) ctx.fillStyle = '#4a3208';
+      else continue;
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
 }
 
 // chance of rare or better, for the little odds line
