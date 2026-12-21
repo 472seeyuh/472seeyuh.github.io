@@ -191,9 +191,12 @@ html:not(.js) .tint-toggle { display: none; }
   transition: transform 0.5s var(--ease);
 }
 .project:hover::after, .project:focus-visible::after { transform: scaleX(1); }
+/* a project with no page to open yet */
+.project.is-static { cursor: default; }
+.project.is-static::after { display: none; }
 .p-idx, .p-meta { color: var(--dim); }
 .p-name { font-size: clamp(1.4rem, 2.2vw, 1.9rem); letter-spacing: -0.03em; line-height: 1.1; transition: transform 0.4s var(--ease); }
-.project:hover .p-name { transform: translateX(10px); }
+.project:not(.is-static):hover .p-name { transform: translateX(10px); }
 .p-desc { color: var(--dim); }
 .p-arrow { transition: transform 0.4s var(--ease), color 0.2s; }
 .project:hover .p-arrow { transform: translate(4px, -4px); color: var(--accent); }
