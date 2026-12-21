@@ -161,7 +161,7 @@ html:not(.js) .tint-toggle { display: none; }
 .hud dt { color: var(--dim); }
 .hud dd { display: flex; align-items: center; gap: 10px; }
 .meter { position: relative; width: 56px; height: 1px; background: var(--line-strong); }
-.meter i { position: absolute; inset: -1px 0; background: var(--accent); transform-origin: left; }
+.meter i { position: absolute; inset: -1px 0; background: var(--accent); transform-origin: left; transform: scaleX(0); }
 .hero.no-webgl .hud { display: none; }
 
 /* ---------- Sections ---------- */

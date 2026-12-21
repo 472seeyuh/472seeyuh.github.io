@@ -6,10 +6,14 @@
 // the next state into another, so the CPU never touches the particles.
 // Each particle is pulled back to its "home" point on the current shape.
 // The cursor is a ray into the scene: particles near it are blasted away and
-// "heated", which weakens their pull home for a few seconds. Break the
-// shape enough and every particle gets a new home on the next shape.
+// "heated", which weakens their pull home for a few seconds.
+//
+// Integrity is the share of particles that are at home right now, measured
+// from a sample of their real positions. When it dips below BREAK_BELOW the
+// shape shatters and every particle gets a new home on the next shape.
 
 import { cssColor, onColorChange } from './colors.js';
+import { gt3rs, aventador, zr1, widebody370z } from './cars.js';
 import { petPixels } from './pets.js';
 import { readBuddy, nameOf } from './progress.js';
 import { hasCosmetic, onTrips, shownPet } from './trips.js';
@@ -17,8 +21,11 @@ import { hasCosmetic, onTrips, shownPet } from './trips.js';
 export const COUNT = 150000;     // live particles to start with
 export const MAX_COUNT = 300000; // buffers are sized for this many
 export const MIN_COUNT = 5000;
-const BREAK_AT = 7;          // how much fast cursor movement through the shape breaks it
-const RECOVER_PER_SEC = 0.35;
+const BREAK_BELOW = 0.35;     // the shape breaks when fewer than this share of particles are in place
+const ARM_ABOVE = 0.85;      // a new shape can break once this share has arrived
+const IN_PLACE = 0.06;       // how close to its home counts as in place (shapes are about 2.5 across)
+const SAMPLE_RUNS = 16, SAMPLE_RUN = 256; // particles measured: 16 runs of 256, spread over all of them
+const SAMPLE_EVERY = 0.08;   // seconds between measurements
 const FOV = (38 * Math.PI) / 180;
 const CAM_Z = 4.4;
 
@@ -77,11 +84,11 @@ void main() {
   v += drift * heat * 0.9 * uDt;
 
   // spring home, weak while hot
-  float k = mix(10.0, 0.15, heat);
+  float k = mix(7.0, 0.15, heat);
   v += (aHome - p) * k * uDt;
-  v *= exp(-mix(4.6, 0.9, heat) * uDt);
+  v *= exp(-mix(3.9, 0.9, heat) * uDt);
   p += v * uDt;
-  heat = max(0.0, heat - uDt * 0.3);
+  heat = max(0.0, heat - uDt * 0.25);
 
   vPos = p;
   vVel = vec4(v, heat);
@@ -305,6 +312,11 @@ const STATUE = { name: 'statue', make: statue };
 
 const SHAPES = [
   { name: 'icosahedron', make: icosahedron },
+  // turntable: leans toward you as it spins, so you always see it from above
+  { name: '911 gt3 rs', make: gt3rs, turntable: true },
+  { name: 'aventador svj', make: aventador, turntable: true },
+  { name: 'corvette c8 zr1', make: zr1, turntable: true },
+  { name: 'widebody 370z', make: widebody370z, turntable: true },
   { name: 'torus knot', make: torusKnot },
   { name: 'tesseract', make: tesseract },
   { name: 'gyroscope', make: gyroscope },
@@ -363,10 +375,12 @@ function mul(a, b) {
   }
   return o;
 }
-// rotation R = Ry(ay) * Rx(ax), as rows
-function rotation(ay, ax) {
+// rotation R = Rx(lean) * Ry(ay) * Rx(ax), as rows
+function rotation(ay, ax, lean) {
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
-  return [[cy, sy * sx, sy * cx], [0, cx, -sx], [-sy, cy * sx, cy * cx]];
+  const cl = Math.cos(lean), sl = Math.sin(lean);
+  const a = [cy, sy * sx, sy * cx], b = [0, cx, -sx], c = [-sy, cy * sx, cy * cx];
+  return [a, b.map((v, i) => cl * v - sl * c[i]), b.map((v, i) => sl * v + cl * c[i])];
 }
 // R transposed times v
 const rtv = (R, v) => [
@@ -408,7 +422,8 @@ export function initParticles({ canvas, section, hud }) {
   const pos = [buffer(gl, start, gl.DYNAMIC_COPY), buffer(gl, start, gl.DYNAMIC_COPY)];
   const vel = [buffer(gl, vel0, gl.DYNAMIC_COPY), buffer(gl, vel0, gl.DYNAMIC_COPY)];
   let shape = 0;
-  const homes = buffer(gl, SHAPES[0].make(N), gl.STATIC_DRAW);
+  let homeData = SHAPES[0].make(N);  // kept to compare the sampled positions with
+  const homes = buffer(gl, homeData, gl.STATIC_DRAW);
 
   const updVao = [0, 1].map((i) => vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4], [homes, 2, 3]]));
   const renVao = [0, 1].map((i) => vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4]]));
@@ -423,6 +438,51 @@ export function initParticles({ canvas, section, hud }) {
   gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);
   let cur = 0;
+
+  // ---- integrity: copy a sample of positions aside, and read it a frame or
+  // more later, once the GPU is done with it, so nothing ever waits.
+  const RUN_BYTES = SAMPLE_RUN * 3 * 4;
+  const sampleData = new Float32Array(SAMPLE_RUNS * SAMPLE_RUN * 3);
+  let sample = null, sampledAt = -1;   // sample: { sync, buf, starts } while one is on its way
+  function takeSample(from) {
+    const starts = [], buf = gl.createBuffer(); // a new one each time: Chrome warns if one is reused
+    gl.bindBuffer(gl.COPY_READ_BUFFER, from);
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, buf);
+    gl.bufferData(gl.COPY_WRITE_BUFFER, SAMPLE_RUNS * RUN_BYTES, gl.STREAM_READ);
+    for (let i = 0; i < SAMPLE_RUNS; i++) {
+      const at = Math.floor(((live - SAMPLE_RUN) * i) / (SAMPLE_RUNS - 1));
+      starts.push(at);
+      gl.copyBufferSubData(gl.COPY_READ_BUFFER, gl.COPY_WRITE_BUFFER, at * 12, i * RUN_BYTES, RUN_BYTES);
+    }
+    gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+    gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    sample = { sync: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), buf, starts };
+  }
+  function dropSample() {
+    if (sample) { gl.deleteSync(sample.sync); gl.deleteBuffer(sample.buf); }
+    sample = null;
+  }
+  // the share of sampled particles that are in place, or null if not ready
+  function readSample() {
+    if (!sample) return null;
+    const state = gl.clientWaitSync(sample.sync, 0, 0);
+    if (state === gl.TIMEOUT_EXPIRED) return null;
+    const { starts, buf } = sample;
+    if (state !== gl.WAIT_FAILED) {
+      gl.bindBuffer(gl.COPY_READ_BUFFER, buf);
+      gl.getBufferSubData(gl.COPY_READ_BUFFER, 0, sampleData);
+      gl.bindBuffer(gl.COPY_READ_BUFFER, null);
+    }
+    dropSample();
+    if (state === gl.WAIT_FAILED) return null;
+    let home = 0;
+    for (let i = 0; i < SAMPLE_RUNS; i++) for (let k = 0; k < SAMPLE_RUN; k++) {
+      const a = (i * SAMPLE_RUN + k) * 3, b = (starts[i] + k) * 3;
+      const x = sampleData[a] - homeData[b], y = sampleData[a + 1] - homeData[b + 1], z = sampleData[a + 2] - homeData[b + 2];
+      if (x * x + y * y + z * z < IN_PLACE * IN_PLACE) home++;
+    }
+    return home / (SAMPLE_RUNS * SAMPLE_RUN);
+  }
 
   // ---- the next shape is prepared while idle, so breaking one doesn't stutter
   let nextHomes = null;
@@ -491,34 +551,31 @@ export function initParticles({ canvas, section, hud }) {
   new ResizeObserver(resize).observe(canvas);
 
   // ---- pointer
-  const pointer = { x: 0, y: 0, inside: false, speed: 0, last: 0, world: null, wvel: [0, 0, 0] };
+  const pointer = { x: 0, y: 0, inside: false, world: null, wvel: [0, 0, 0] };
   section.addEventListener('pointermove', (e) => {
     // the slider in the hud isn't part of the scene
-    if (e.target.closest?.('.knob')) { pointer.inside = false; pointer.speed = 0; pointer.world = null; return; }
+    if (e.target.closest?.('.knob')) { pointer.inside = false; pointer.world = null; return; }
     const r = canvas.getBoundingClientRect();
-    const x = e.clientX - r.left, y = e.clientY - r.top, now = performance.now();
-    if (pointer.inside && pointer.last) {
-      const dt = Math.max(8, now - pointer.last) / 1000;
-      const sp = Math.hypot(x - pointer.x, y - pointer.y) / dt;
-      pointer.speed = pointer.speed * 0.6 + sp * 0.4;
-    }
-    pointer.x = x; pointer.y = y; pointer.last = now; pointer.inside = true;
+    pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.inside = true;
   });
-  section.addEventListener('pointerleave', () => { pointer.inside = false; pointer.speed = 0; pointer.world = null; });
+  section.addEventListener('pointerleave', () => { pointer.inside = false; pointer.world = null; });
 
   // ---- state
-  let damage = 0, burst = 0, time = 0, ay = 0.4, last = performance.now(), running = false, raf = 0;
+  // armed: the shape has assembled, so it can break
+  let armed = false, burst = 0, time = 0, ay = 0.4, turntable = 0, last = performance.now(), running = false, raf = 0;
 
   function morph() {
     if (!nextHomes) nextHomes = SHAPES[(shape + 1) % SHAPES.length].make(N);
     gl.bindBuffer(gl.ARRAY_BUFFER, homes);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    homeData = nextHomes;
     nextHomes = null;
+    dropSample();
     shape = (shape + 1) % SHAPES.length;
     setShapeLabel();
-    damage = 0;
-    burst = 1.4;
+    armed = false;
+    burst = 2.2;
     prepNext();
   }
 
@@ -529,7 +586,8 @@ export function initParticles({ canvas, section, hud }) {
     time += dt;
     if (!reduced) ay += dt * 0.12;
     const ax = 0.38 + Math.sin(time * 0.13) * 0.12;
-    const R = rotation(ay, ax);
+    turntable += ((SHAPES[shape].turntable ? 1 : 0) - turntable) * (1 - Math.exp(-2.5 * dt));
+    const R = rotation(ay, ax * (1 - turntable), ax * turntable);
 
     // model matrix (column-major) = translate(offset) * rotate * scale
     const M = new Float32Array(16);
@@ -560,22 +618,18 @@ export function initParticles({ canvas, section, hud }) {
       rayD = rtv(R, dw);
       mvel = rtv(R, pointer.wvel).map((c) => c / scale);
       active = 1;
-
-      // damage: fast movement while the ray passes through the shape
-      const cx = rayO[1] * rayD[2] - rayO[2] * rayD[1];
-      const cy = rayO[2] * rayD[0] - rayO[0] * rayD[2];
-      const cz = rayO[0] * rayD[1] - rayO[1] * rayD[0];
-      if (Math.hypot(cx, cy, cz) < 1.3) damage += (pointer.speed / Math.min(W, H)) * dt;
-      pointer.speed *= Math.exp(-6 * dt); // decays if the cursor stops
     }
-    damage = Math.max(0, damage - RECOVER_PER_SEC * dt);
-    if (damage >= BREAK_AT) morph();
 
-    const integrity = Math.round((1 - damage / BREAK_AT) * 100);
-    if (integrity !== shownIntegrity) {
-      shownIntegrity = integrity;
-      hud.int.textContent = `${integrity}%`;
-      hud.bar.style.transform = `scaleX(${integrity / 100})`;
+    const inPlace = readSample();
+    if (inPlace !== null) {
+      const integrity = Math.round(inPlace * 100);
+      if (integrity !== shownIntegrity) {
+        shownIntegrity = integrity;
+        hud.int.textContent = `${integrity}%`;
+        hud.bar.style.transform = `scaleX(${integrity / 100})`;
+      }
+      if (inPlace >= ARM_ABOVE) armed = true;
+      else if (armed && inPlace < BREAK_BELOW) morph();
     }
 
     // ---- physics step on the GPU
@@ -616,6 +670,7 @@ export function initParticles({ canvas, section, hud }) {
     gl.drawArrays(gl.POINTS, 0, live);
     gl.bindVertexArray(null);
     cur = nxt;
+    if (!sample && time - sampledAt > SAMPLE_EVERY) { sampledAt = time; takeSample(pos[cur]); }
   }
 
   // only run while the hero is on screen
@@ -628,7 +683,10 @@ export function initParticles({ canvas, section, hud }) {
   // from where they were last (at first, the dust cloud) and assemble.
   return {
     setCount(n) {
+      const was = live;
       live = Math.round(Math.min(MAX_COUNT, Math.max(MIN_COUNT, n)));
+      if (live > was) armed = false;   // new arrivals aren't damage: wait for them
+      dropSample();
       countGain = Math.min(3, Math.max(0.6, Math.sqrt(COUNT / live)));
       hud.count.textContent = live.toLocaleString('en-US');
     },
