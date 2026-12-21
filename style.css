@@ -767,3 +767,20 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
   width: 15px; height: 15px;
   clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
 }
+
+/* the "?" next to the odds, and the table it opens (js/buddy.js) */
+.bd-odds-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bd-help {
+  flex: none; width: 15px; height: 15px; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 0; background: none;
+  color: var(--dim); font: inherit; font-size: 9.5px; line-height: 13px; text-align: center;
+  cursor: pointer;
+}
+.bd-help:hover, .bd-help[aria-expanded="true"] { color: var(--fg); border-color: var(--fg); }
+.bd-oddsbox { width: 100%; border-collapse: collapse; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.bd-oddsbox caption { text-align: left; color: var(--dim); padding-bottom: 4px; }
+.bd-oddsbox th, .bd-oddsbox td { padding: 3px 0; border-top: 1px solid var(--line); font-weight: 400; }
+.bd-oddsbox thead th { color: var(--dim); border-top: 0; }
+.bd-oddsbox th:not(:first-child), .bd-oddsbox td { text-align: right; }
+.bd-oddsbox th:first-child { text-align: left; }
+.bd-oddsbox tbody th { color: var(--r); }

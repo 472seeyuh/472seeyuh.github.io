@@ -92,7 +92,13 @@ export function initBuddy({ toggle }) {
         <button type="button" data-buy="free" aria-label="Buy a roll for ${BUY.free} bits">roll ${BUY.free}</button>
         <button type="button" data-buy="special" aria-label="Buy a special roll for ${BUY.special} bits">special ${BUY.special}</button>
       </p>
-      <p class="bd-odds">odds of rare+: roll ${oddsRare("free")}%, special ${oddsRare("special")}%</p>
+      <p class="bd-odds bd-odds-line"><span>rare+: roll ${oddsRare("free")}%, special ${oddsRare("special")}%</span>
+        <button class="bd-help" type="button" aria-expanded="false" aria-controls="bd-oddsbox" title="odds for each rarity">?</button></p>
+      <table class="bd-oddsbox" id="bd-oddsbox" hidden>
+        <caption>odds per roll</caption>
+        <thead><tr><th scope="col">rarity</th><th scope="col">roll</th><th scope="col">special</th></tr></thead>
+        <tbody></tbody>
+      </table>
       <p class="bd-odds"><a class="bd-trips" href="expeditions.html">send buddies on expeditions →</a></p>
       <ul class="bd-grid"></ul>
     </div>`;
@@ -107,6 +113,28 @@ export function initBuddy({ toggle }) {
   const lvEl = $('.bd-lv'), perksEl = $('.bd-perks'), nextEl = $('.bd-next'), msg = $('.bd-msg');
   const actBtn = { upgrade: $('[data-act="upgrade"]'), sell: $('[data-act="sell"]') };
   perksEl.innerHTML = PERKS.map(() => '<i></i>').join('');
+
+  // the "?" next to the odds: a table of each rarity's chance on each roll.
+  // The secret rarity only shows once you've found it.
+  const help = $('.bd-help'), oddsBox = $('.bd-oddsbox');
+  function renderOdds() {
+    const found = PETS.some((p) => isSecret(p) && state.owned[p.id]);
+    const pct = (v) => (v ? `${+v.toFixed(1)}%` : '—');
+    // a special roll checks for the secret first, so the others share what's
+    // left; until it's found the table shows the round numbers, so it stays a secret
+    const rest = found ? 1 - SECRET.special : 1;
+    oddsBox.tBodies[0].innerHTML = RARITIES.filter((r) => r.id !== 'secret' || found).map((r) => {
+      const free = r.id === 'secret' ? 0 : r.free;
+      const special = r.id === 'secret' ? SECRET.special * 100 : r.special * rest;
+      return `<tr class="r-${r.id}"><th scope="row">${r.id}</th><td>${pct(free)}</td><td>${pct(special)}</td></tr>`;
+    }).join('');
+  }
+  help.addEventListener('click', () => {
+    const open = oddsBox.hidden;
+    if (open) renderOdds();
+    oddsBox.hidden = !open;
+    help.setAttribute('aria-expanded', String(open));
+  });
 
   // one cell per pet: owned ones in color, the rest as silhouettes
   const cells = PETS.map((pet) => {
