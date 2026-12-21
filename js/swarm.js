@@ -13,6 +13,10 @@
 // an unsplit copy for screen readers. Elements marked data-live (values that
 // scripts keep updating) are left alone.
 
+import { PETS } from './pets.js';
+import { readBuddy, nameOf } from './progress.js';
+import { hasCosmetic } from './trips.js';
+
 const AGENTS = [
   ['agent-01', '#ff4d1a'],
   ['agent-02', '#4d8dff'],
@@ -21,6 +25,14 @@ const AGENTS = [
   ['agent-05', '#b779ff'],
   ['agent-06', '#ff5ca8'],
 ];
+// With the "crew badges" find from expeditions (js/trips.js), the agents are
+// your buddies instead: your buddy first, then the rest of your collection.
+function crewOf() {
+  if (!hasCosmetic('crew')) return AGENTS;
+  const buddy = readBuddy(), owned = buddy.owned || {};
+  const mine = PETS.filter((p) => owned[p.id] > 0).sort((a, b) => (b.id === buddy.active) - (a.id === buddy.active));
+  return AGENTS.map((a, i) => (mine[i] ? [nameOf(buddy, mine[i].id).toLowerCase(), mine[i].tint] : a));
+}
 const IDLE_LINGER = 2200;   // ms an idle agent hangs around before leaving the screen
 const TYPE_TIME = 1500;     // ms to type one element, roughly, however long it is
 const CAT_DROP_EVERY = 28;  // ms between cats
@@ -168,10 +180,11 @@ export function initSwarm({ meter }) {
   const layer = el('div', 'swarm');
   layer.setAttribute('aria-hidden', 'true');
   document.body.append(layer);
-  const agents = AGENTS.map(([name, color], i) => {
+  const agents = crewOf().map(([name, color], i) => {
     const node = el('div', 'agent');
     node.style.setProperty('--c', color);
-    node.innerHTML = `${CURSOR_SVG}<span class="tag">${name}</span>`;
+    node.innerHTML = `${CURSOR_SVG}<span class="tag"></span>`;
+    node.querySelector('.tag').textContent = name;   // a buddy's name is typed in by the visitor
     layer.append(node);
     return {
       i, node,

@@ -475,6 +475,8 @@ html:not(.js) .buddy-toggle { display: none; }
 .bd-time { font-variant-numeric: tabular-nums; }
 .bd-roll:not(:disabled) .bd-time { color: var(--accent); }
 .bd-odds { font-size: 10.5px; }
+.bd-trips { color: var(--fg); text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.bd-trips:hover { color: var(--accent); }
 .bd-buy { font-size: 10.5px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .bd-buy button {
   padding: 0; border: 0; background: none; font: inherit; color: var(--fg);
@@ -560,7 +562,7 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
    and the buddy. The buddy dock is lifted with the old theme's colors
    pinned to it (.wipe-pinned) until the wave arrives. The top bar inverts itself against whatever is under it,
    so it goes on top too. */
-.theme-wiping :is(.cat-canvas, .pend-canvas) { z-index: 91; }
+.theme-wiping :is(.cat-canvas, .pend-canvas, .ex-canvas) { z-index: 91; }
 .theme-wiping :is(.swarm, .buddy-pet, .buddy-crown, .buddy-aura, .perk-dust, .tier-frame) { z-index: 91; }
 .theme-wiping .wipe-pinned { z-index: 92; }
 .theme-wiping .bar { z-index: 93; }
@@ -652,3 +654,107 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 
 /* ---------- Level-up sparks (js/levelup.js) ---------- */
 .lvup-fx { position: fixed; inset: 0; z-index: 95; pointer-events: none; image-rendering: pixelated; }
+
+/* ==========================================================
+   Expeditions (expeditions.html, js/expeditions.js)
+   ========================================================== */
+.ex-top { padding: calc(var(--bar-h) + clamp(60px, 10vw, 140px)) var(--pad) clamp(40px, 6vw, 72px); }
+.ex-top h1 { margin: 14px 0 22px; font-size: clamp(3.2rem, 10vw, 9rem); font-weight: 400; line-height: 0.9; letter-spacing: -0.06em; }
+.ex-top .idx { padding-top: 0; }
+.ex-map {
+  position: relative; margin: 0 var(--pad);
+  height: clamp(300px, 36vw, 440px);
+  border: 1px solid var(--line-strong);
+}
+.ex-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ex-block { padding: clamp(70px, 9vw, 120px) var(--pad) 0; }
+.ex-block:last-of-type { padding-bottom: clamp(90px, 12vw, 160px); }
+.ex-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px 24px; align-items: end; margin-bottom: 28px; }
+.ex-head h2 { font-size: clamp(2rem, 4.4vw, 3.6rem); font-weight: 400; line-height: 1; letter-spacing: -0.045em; }
+.ex-found { font-size: 13px; letter-spacing: 0; color: var(--dim); vertical-align: super; }
+.ex-note { color: var(--dim); max-width: 60ch; }
+.ex-empty { max-width: 40ch; font-size: 1.15rem; color: var(--dim); }
+.ex-empty a { color: var(--fg); }
+.ex-empty a:hover { color: var(--accent); }
+
+/* the crew: one card per slot */
+.ex-crew { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ex-slot {
+  position: relative; display: flex; flex-direction: column; gap: 14px;
+  min-height: 250px; padding: 14px;
+  border: 1px solid var(--line-strong);
+  border-top: 2px solid var(--fg);
+}
+.ex-slot.is-away { border-top-color: var(--dim); }
+.ex-slot.is-back { border-top-color: var(--accent); }
+.ex-slot-head { display: flex; justify-content: space-between; color: var(--dim); }
+.ex-slot.is-back .ex-left { color: var(--accent); }
+.ex-quiet { color: var(--dim); }
+.ex-field { display: grid; gap: 6px; color: var(--dim); }
+.ex-field select {
+  width: 100%; padding: 8px 28px 8px 10px;
+  border: 1px solid var(--line-strong); border-radius: 0;
+  background: transparent; color: var(--fg); font: inherit;
+  appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%), linear-gradient(-45deg, transparent 50%, var(--dim) 50%);
+  background-size: 5px 5px; background-repeat: no-repeat;
+  background-position: calc(100% - 15px) 52%, calc(100% - 10px) 52%;
+  cursor: pointer;
+}
+.ex-field select option { background: var(--bg); color: var(--fg); }
+.ex-dests { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ex-dests button, .ex-acts button, .ex-switch {
+  display: flex; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 0;
+  background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer;
+}
+.ex-dests button span:last-child { color: var(--dim); }
+.ex-dests button:hover, .ex-acts button:not(:disabled):hover, .ex-switch:hover { border-color: var(--fg); }
+.ex-dests button[aria-checked="true"] { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.ex-dests button[aria-checked="true"] span:last-child { color: inherit; opacity: 0.6; }
+.ex-luck { color: var(--dim); }
+.ex-go {
+  margin-top: auto; padding: 11px 12px;
+  border: 0; border-radius: 0; background: var(--fg); color: var(--bg);
+  font: 500 12px/1.4 var(--mono); font-stretch: 87.5%; text-align: left; cursor: pointer;
+}
+.ex-go:hover { background: var(--accent); color: #0b0b0c; }
+.ex-open { background: var(--accent); color: #0b0b0c; }
+.ex-who { display: flex; align-items: flex-end; gap: 14px; min-height: 64px; }
+.ex-who b { display: block; font-weight: 500; font-size: 1.25rem; letter-spacing: -0.02em; }
+.ex-where { color: var(--dim); }
+.ex-sprite { width: var(--px, 48px); height: var(--px, 48px); image-rendering: pixelated; flex: none; }
+.ex-bar { position: relative; height: 1px; margin-top: auto; background: var(--line-strong); }
+.ex-bar i { position: absolute; inset: -1px 0; background: var(--fg); transform-origin: left; transform: scaleX(0); transition: transform 1s linear; }
+.ex-got { padding-top: 12px; border-top: 1px solid var(--line); }
+.ex-got b, .ex-find b { display: block; margin: 4px 0; font-weight: 500; font-size: 1.15rem; letter-spacing: -0.02em; }
+.ex-r { color: var(--r); }
+.ex-about { color: var(--dim); font-size: 0.95rem; line-height: 1.4; }
+.ex-acts { display: flex; gap: 6px; margin-top: auto; }
+.ex-acts button:disabled { color: var(--dim); cursor: default; }
+
+/* the finds */
+.ex-finds { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.ex-find { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line-strong); border-top: 2px solid var(--r); }
+.ex-find .mono { color: var(--dim); }
+.ex-find.is-locked { border-style: dashed; border-top-style: solid; border-top-color: var(--line-strong); }
+.ex-find.is-locked b { color: var(--dim); }
+.ex-switch { align-self: flex-start; margin-top: 10px; min-width: 64px; }
+.ex-switch[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.foot a { color: inherit; text-decoration: none; }
+.foot a:hover { color: var(--accent); }
+
+@media (max-width: 860px) {
+  .ex-crew { grid-template-columns: 1fr; }
+  .ex-head { grid-template-columns: 1fr; }
+}
+
+/* the "star knobs" find: slider knobs as pixel stars */
+:root[data-cosmetics~="starthumbs"] .slider::-webkit-slider-thumb {
+  width: 15px; height: 15px; margin-top: -7px;
+  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
+}
+:root[data-cosmetics~="starthumbs"] .slider::-moz-range-thumb {
+  width: 15px; height: 15px;
+  clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%);
+}

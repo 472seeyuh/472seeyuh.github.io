@@ -25,6 +25,10 @@
 // While the agent swarm is building the page, the cats wait outside the box
 // until an agent drops them in ("build:drop" events).
 
+import { PETS, paintPet } from './pets.js';
+import { readBuddy } from './progress.js';
+import { hasCosmetic, onTrips } from './trips.js';
+
 const CATS = ['🐱', '😺', '😸', '😹', '😻', '😼', '😽', '🙀', '😿', '😾', '🐈', '🐈‍⬛'];
 export const MAX_CATS = 25000;
 const GRAVITY = 1540;      // px/s²
@@ -69,6 +73,10 @@ function colorMatrix(deg, sat) {
 }
 
 const sprites = new Map();
+// The "buddy box" find from expeditions (js/trips.js): the box holds your
+// buddies' pixel sprites instead of cats. skin is the list of them, or null.
+let skin = null;
+const petArt = new Map();
 // The emoji e in colour variant hue (0 = original), at least px pixels across.
 function sprite(e, hue, px) {
   let size = 16;
@@ -79,12 +87,20 @@ function sprite(e, hue, px) {
   c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d', { willReadFrequently: hue !== 0 });
-  g.font = `${Math.round(size * 0.86)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-  g.textAlign = 'center';
-  g.textBaseline = 'alphabetic';
-  const m = g.measureText(CATS[e]);
-  const up = m.actualBoundingBoxAscent || size * 0.7, down = m.actualBoundingBoxDescent || size * 0.1;
-  g.fillText(CATS[e], size / 2, size / 2 + (up - down) / 2);
+  if (skin) {
+    const pet = skin[e % skin.length];
+    if (!petArt.has(pet.id)) { const a = document.createElement('canvas'); paintPet(a, pet); petArt.set(pet.id, a); }
+    const art = petArt.get(pet.id), m = Math.round(size * 0.07);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(art, m, m, size - 2 * m, size - 2 * m);
+  } else {
+    g.font = `${Math.round(size * 0.86)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    const m = g.measureText(CATS[e]);
+    const up = m.actualBoundingBoxAscent || size * 0.7, down = m.actualBoundingBoxDescent || size * 0.1;
+    g.fillText(CATS[e], size / 2, size / 2 + (up - down) / 2);
+  }
   if (hue !== 0) {
     const M = colorMatrix((hue / HUES) * 360, 1.5);
     const img = g.getImageData(0, 0, size, size), d = img.data;
@@ -628,6 +644,22 @@ export function initCats({ box, countEl, hitsEl }) {
     fit();
     if (!running) draw();
   }).observe(box);
+
+  // ---- the buddy box find: swap the cats for your buddies (or back)
+  function reskin() {
+    const owned = readBuddy().owned || {};
+    const mine = hasCosmetic('buddybox') ? PETS.filter((p) => owned[p.id] > 0) : [];
+    const next = mine.length ? mine : null;
+    if ((next ? next.map((p) => p.id).join() : '') === (skin ? skin.map((p) => p.id).join() : '')) return;
+    skin = next;
+    sprites.clear();
+    tinies.length = 0;
+    if (!running) draw();
+  }
+  reskin();
+  onTrips(reskin);
+  document.addEventListener('buddy:change', reskin);
+  addEventListener('storage', (e) => { if (e.key === 'buddy') reskin(); });
 
   // ---- the slider sets how many cats; their size follows
   return {

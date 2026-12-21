@@ -8,6 +8,7 @@ import { initTint } from './tint.js';
 import { initPerks } from './perks.js';
 import { initSky } from './sky.js';
 import { slider } from './slider.js';
+import { activeCosmetics, onTrips } from './trips.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -21,6 +22,9 @@ $('.year').textContent = new Date().getFullYear();
 
 safely('theme', initTheme);
 safely('sky', initSky);
+// finds from expeditions: the CSS ones read this; the rest listen for changes themselves
+const flagCosmetics = () => { document.documentElement.dataset.cosmetics = activeCosmetics().join(' '); };
+safely('cosmetics', () => { flagCosmetics(); onTrips(flagCosmetics); });
 
 const swarmOk = safely('swarm', () => { initSwarm({ meter: $('.build-meter') }); return true; });
 if (!swarmOk) document.documentElement.classList.remove('build-on');

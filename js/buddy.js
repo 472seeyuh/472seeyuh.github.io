@@ -22,6 +22,7 @@ import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
 import { sparkle } from './levelup.js';
 import { setFrame } from './frame.js';
+import { isAway, takeBits, onTrips, BITS_KEY } from './trips.js';
 import { MAX_LEVEL, TIERS, PERKS, SELL, BUY, upgradeCost, levelOf, reachedOf, petCount, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 1 * 60 * 1000;
@@ -91,6 +92,7 @@ export function initBuddy({ toggle }) {
         <button type="button" data-buy="special" aria-label="Buy a special roll for ${BUY.special} bits">special ${BUY.special}</button>
       </p>
       <p class="bd-odds">odds of rare+: roll ${oddsRare("free")}%, special ${oddsRare("special")}%</p>
+      <p class="bd-odds"><a class="bd-trips" href="expeditions.html">send buddies on expeditions →</a></p>
       <ul class="bd-grid"></ul>
     </div>`;
   document.body.append(dock);
@@ -171,7 +173,7 @@ export function initBuddy({ toggle }) {
   say.setAttribute('aria-hidden', 'true');
   document.body.append(say);
 
-  let shade = null, SIZE = 54;
+  let shade = null, SIZE = 54, away = false;
   const readShade = () => { shade = cssColor('--line-strong').rgba; };
   readShade();
   // the dock keeps the old theme during a theme wipe until the wave reaches it
@@ -182,7 +184,9 @@ export function initBuddy({ toggle }) {
     toggle.setAttribute('aria-pressed', String(on));
     toggle.querySelector('.buddy-state').textContent = on ? 'on' : 'off';
     dock.hidden = !on;
-    pet.hidden = !on || !state.active;
+    // a buddy out on an expedition (js/trips.js) isn't here to wander about
+    away = !!state.active && isAway(state.active);
+    pet.hidden = !on || !state.active || away;
     dock.classList.toggle('is-folded', state.folded);
     fold.setAttribute('aria-expanded', String(!state.folded));
     const n = PETS.filter((p) => state.owned[p.id]).length;
@@ -228,7 +232,7 @@ export function initBuddy({ toggle }) {
     }
     if (state.active && !spinning && !editing) {
       paintPet(reel, byId[state.active]);
-      if (!result.dataset.fresh) showResult(byId[state.active], null);
+      if (!result.dataset.fresh) showResult(byId[state.active], away ? 'away on an expedition' : null);
     }
     bitsEl.textContent = `${state.bits} bits`;
     renderCare();
@@ -432,7 +436,22 @@ export function initBuddy({ toggle }) {
     }
     ready.textContent = any ? 'roll ready' : '';
   }
-  setInterval(() => { if (state.on) tickTimers(); }, 1000);
+  setInterval(() => {
+    if (state.on) tickTimers();
+    // back from an expedition: show it again
+    if (away && !isAway(state.active)) render();
+  }, 1000);
+
+  // bits that finds on expeditions were traded for (js/trips.js)
+  function collectBits() {
+    const n = takeBits();
+    if (!n) return;
+    state.bits += n;
+    changed();
+    render();
+  }
+  addEventListener('storage', (e) => { if (e.key === BITS_KEY && e.newValue) collectBits(); });
+  onTrips(() => render());
 
   // ---- rolling
   function pick(kind) {
@@ -658,7 +677,7 @@ export function initBuddy({ toggle }) {
   let sayTimer = 0;
   function hop(text) {
     jump = reduced ? 0 : 0.45;
-    if (!state.active) return;
+    if (!state.active || pet.hidden) return;
     say.textContent = typeof text === 'string' ? text : `${nameOf(state, state.active)} · lv ${levelOf(state, state.active)}`;
     say.classList.add('is-on');
     clearTimeout(sayTimer);
@@ -703,6 +722,7 @@ export function initBuddy({ toggle }) {
   pet.addEventListener('pointercancel', letGo);
   addEventListener('resize', () => { if (mode === 'rest') ({ x, y } = home()); });
 
+  collectBits();
   render();
 }
 

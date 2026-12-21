@@ -30,6 +30,12 @@
           if (typeof n.perks === 'string' && /^[a-z ]+$/.test(n.perks)) d.dataset.tintPerks = n.perks;
         }
       } catch (e) {}
+      // finds from expeditions that are switched on (js/trips.js)
+      try {
+        var tr = JSON.parse(localStorage.getItem('trips') || 'null'), on = [];
+        if (tr && tr.finds) for (var k in tr.finds) if (/^[a-z]+$/.test(k) && tr.finds[k] && !(tr.off && tr.off[k])) on.push(k);
+        d.dataset.cosmetics = on.join(' ');
+      } catch (e) {}
       d.classList.add('js');
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         d.classList.add('build-on');
@@ -49,6 +55,7 @@
       <a href="#work"><span>01</span>work</a>
       <a href="#about"><span>02</span>about</a>
       <a href="#contact"><span>03</span>contact</a>
+      <a href="expeditions.html"><span>04</span>expeditions</a>
     </nav>
     <div class="bar-tools">
       <button class="build-meter" type="button" hidden title="Finish building now">build <span class="build-pct">0%</span></button>

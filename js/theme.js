@@ -145,7 +145,7 @@ export function whenWaveReaches(el, cb) {
 const PIN_VARS = ['--bg', '--fg', '--dim', '--line', '--line-strong', '--accent'];
 function pinOldColors() {
   const cs = getComputedStyle(root);
-  return [...document.querySelectorAll('.buddy-dock:not([hidden])')].map((el) => {
+  return [...document.querySelectorAll('.buddy-dock:not([hidden]), [data-wipe-pin]')].map((el) => {
     for (const v of PIN_VARS) el.style.setProperty(v, cs.getPropertyValue(v));
     el.classList.add('wipe-pinned');
     return el;

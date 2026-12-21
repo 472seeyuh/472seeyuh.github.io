@@ -10,6 +10,9 @@
 // shape enough and every particle gets a new home on the next shape.
 
 import { cssColor, onColorChange } from './colors.js';
+import { petPixels } from './pets.js';
+import { readBuddy, nameOf } from './progress.js';
+import { hasCosmetic, onTrips, shownPet } from './trips.js';
 
 export const COUNT = 150000;     // live particles to start with
 export const MAX_COUNT = 300000; // buffers are sized for this many
@@ -271,6 +274,35 @@ function helix(N) {
   return out;
 }
 
+// The "statue" find from expeditions (js/trips.js): your buddy as a block
+// of pixels, each one a little cube, with a gap between them so the pixels
+// still read. Most particles go on the front and back faces, the rest on
+// the sides around its outline.
+let statuePet = null;
+function statue(N) {
+  const out = new Float32Array(N * 3);
+  if (!statuePet) return icosahedron(N);
+  const { size, data } = petPixels(statuePet);
+  const on = (x, y) => x >= 0 && y >= 0 && x < size && y < size && data[(y * size + x) * 4 + 3] > 0;
+  const px = [], rim = [];
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    if (!on(x, y)) continue;
+    px.push([x, y]);
+    if (!on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1)) rim.push([x, y]);
+  }
+  const SPAN = 2.5, D = 0.16, k = SPAN / size;
+  for (let i = 0; i < N; i++) {
+    const o = i * 3, face = rand() < 0.72;
+    const [x, y] = (face ? px : rim)[(rand() * (face ? px.length : rim.length)) | 0];
+    const u = 0.1 + rand() * 0.8, v = 0.1 + rand() * 0.8;
+    out[o] = (x + u - size / 2) * k;
+    out[o + 1] = -(y + v - size / 2) * k;
+    out[o + 2] = face ? (rand() < 0.5 ? -D : D) + jit(0.004) : (rand() * 2 - 1) * D;
+  }
+  return out;
+}
+const STATUE = { name: 'statue', make: statue };
+
 const SHAPES = [
   { name: 'icosahedron', make: icosahedron },
   { name: 'torus knot', make: torusKnot },
@@ -402,7 +434,26 @@ export function initParticles({ canvas, section, hud }) {
   const pad2 = (n) => String(n).padStart(2, '0');
   const setShapeLabel = () => { hud.shape.textContent = `${pad2(shape + 1)}/${pad2(SHAPES.length)} ${SHAPES[shape].name}`; };
   hud.count.textContent = live.toLocaleString('en-US');
-  setShapeLabel();
+  // add or drop the statue shape as the find is switched on and off
+  function syncStatue() {
+    const pet = hasCosmetic('statue') ? shownPet() : null;
+    statuePet = pet;
+    const at = SHAPES.indexOf(STATUE);
+    if (pet) {
+      STATUE.name = `${nameOf(readBuddy(), pet.id).toLowerCase()} statue`;
+      if (at < 0) SHAPES.push(STATUE);
+    } else if (at >= 0) {
+      SHAPES.splice(at, 1);
+      if (shape >= SHAPES.length) shape = SHAPES.length - 1;
+    }
+    setShapeLabel();
+    nextHomes = null;
+    prepNext();
+  }
+  syncStatue();
+  onTrips(syncStatue);
+  document.addEventListener('buddy:change', syncStatue);
+  addEventListener('storage', (e) => { if (e.key === 'buddy') syncStatue(); });
   let shownIntegrity = -1;
 
   // ---- theme colors
