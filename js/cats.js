@@ -284,19 +284,6 @@ export function initCats({ box, countEl, hitsEl }) {
     }
   });
 
-  // a buddy reaching level 4 or 5 throws every cat up in the air
-  document.addEventListener('buddy:levelup', (e) => {
-    const lv = (e.detail && e.detail.level) || 2;
-    if (lv < 4 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const now = performance.now(), kick = lv >= 5 ? 900 : 560;
-    for (let i = 0; i < n; i++) {
-      if (held[i]) continue;
-      vy[i] -= kick * (0.55 + Math.random() * 0.45);
-      vx[i] += (Math.random() - 0.5) * kick * 0.6;
-      if (Math.random() < 0.4) recolor(i, now);
-    }
-  });
-
   // ---- nudging overlapping cats apart
   // Cats are sorted by cell into "sorted" arrays, so neighbours sit together in
   // memory; each pair is checked once (its own cell, then 4 of the 8 around it).

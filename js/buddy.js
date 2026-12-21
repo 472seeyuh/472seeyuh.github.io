@@ -20,7 +20,8 @@
 import { PETS, RARITIES, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
-import { celebrate } from './levelup.js';
+import { sparkle } from './levelup.js';
+import { setFrame } from './frame.js';
 import { MAX_LEVEL, TIERS, PERKS, SELL, BUY, upgradeCost, levelOf, reachedOf, petCount, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 1 * 60 * 1000;
@@ -219,6 +220,7 @@ export function initBuddy({ toggle }) {
       el.style.setProperty('--bt', tierColor);
     }
     aura.hidden = pet.hidden || tier < 3;
+    setFrame(pet.hidden ? 0 : tier, tierColor);   // the frame around the page (js/frame.js)
     auraFg = cssColor('--fg').css;
     if (!aura.hidden) {
       aura.width = aura.height = SIZE + AURA_PAD * 2;
@@ -306,13 +308,14 @@ export function initBuddy({ toggle }) {
     const nm = nameOf(state, id), to = TIERS[lv];
     if (lv + 1 === MAX_LEVEL) note(`level ${MAX_LEVEL}, ${to.name}! pixel dust now drifts up the page, the particle shape takes the color, and ${nm} wears a crown`);
     else note(`level ${lv + 1}, ${to.name}: new tint perk, ${gained.map((k) => `${k.name}: ${k.about}`).join('; ')}`);
-    // the celebration starts from the buddy (or the panel if it's hidden)
+    // sparks from the buddy (or from the panel's level if it's hidden)
     let cx, cy;
-    if (!pet.hidden) { cx = x + SIZE / 2; cy = y + SIZE / 2; leapUp(); }
+    if (!pet.hidden) { cx = x + SIZE / 2; cy = y + SIZE / 2; }
     else { const r = lvEl.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
-    celebrate({ level: lv + 1, x: cx, y: cy, color: byId[id].tint, name: nm, gained });
+    sparkle({ level: lv + 1, x: cx, y: cy, color: byId[id].tint });
+    if (!reduced) jump = 0.45;
     dock.classList.remove('is-lvup');
-    void dock.offsetWidth;   // restart the panel's flash
+    void dock.offsetWidth;   // restart the new perk's blink
     dock.classList.add('is-lvup');
     clearTimeout(lvupTimer);
     lvupTimer = setTimeout(() => dock.classList.remove('is-lvup'), 2400);
@@ -502,14 +505,6 @@ export function initBuddy({ toggle }) {
     y: innerHeight - SIZE - 14,
   });
   let x = 0, y = 0, tx = 0, ty = 0, dir = 1, mode = 'rest', until = 0, jump = 0, placed = false;
-  // levelling up: a big leap with a full flip, growing as it goes
-  const LEAP = 1.05;
-  let leap = 0;
-  function leapUp() {
-    if (reduced) return;
-    leap = LEAP;
-    if (mode === 'walk') { mode = 'rest'; until = performance.now() + 4000; }
-  }
   let lvupTimer = 0;
   let running = false, last = 0;
   // picked up: where on the pet you're holding it, its velocity, and its tilt
@@ -584,16 +579,6 @@ export function initBuddy({ toggle }) {
     if (mode === 'walk') lift = Math.floor(now / 140) % 2 ? 4 : 0;
     else if (mode === 'rest' && !reduced) lift = Math.floor(now / 900) % 2 ? 0 : 1;
     if (jump > 0) { jump = Math.max(0, jump - dt); lift += Math.sin((1 - jump / 0.45) * Math.PI) * 22; }
-    let flip = 0, grow = 1;
-    if (leap > 0) {
-      leap = Math.max(0, leap - dt);
-      const p = 1 - leap / LEAP;
-      // up fast, hang at the top through the flip, down fast
-      lift += Math.sin(p * Math.PI) * Math.max(0, Math.min(130, y - 60 + SIZE));
-      flip = (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2) * 360 * dir;
-      grow = 1 + Math.sin(p * Math.PI) * 0.6;
-      if (leap === 0) squash = 1;
-    }
     // a quick squash as it lands after being put down
     let sy = 1;
     if (squash > 0) { squash = Math.max(0, squash - dt / 0.3); sy = 1 - Math.sin(squash * Math.PI) * 0.14; }
@@ -603,7 +588,6 @@ export function initBuddy({ toggle }) {
     pet.style.transform =
       `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) ` +
       `translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) translate(${(-ox).toFixed(1)}px, ${(-oy).toFixed(1)}px) ` +
-      `translate(${SIZE / 2}px, ${SIZE / 2}px) rotate(${flip.toFixed(1)}deg) scale(${grow.toFixed(3)}) translate(${-SIZE / 2}px, ${-SIZE / 2}px) ` +
       `translate(${SIZE / 2}px, ${SIZE}px) scale(${dir * (2 - sy)}, ${sy}) translate(${-SIZE / 2}px, ${-SIZE}px)`;
     if (!aura.hidden) {
       aura.style.transform = `translate(${(x - AURA_PAD).toFixed(1)}px, ${(y - lift - AURA_PAD).toFixed(1)}px)`;
