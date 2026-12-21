@@ -20,7 +20,7 @@
     (function () {
       var d = document.documentElement, t;
       try { t = localStorage.getItem('theme'); } catch (e) {}
-      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      if (t !== 'light' && t !== 'dark') t = 'dark';
       d.dataset.theme = t;
       // a buddy tint (js/tint.js), applied now so the page doesn't flash untinted
       try {
@@ -107,8 +107,17 @@
           </div>
         </li>
         <li data-build>
-          <a class="project" href="https://github.com/472seeyuh/472seeyuh.github.io">
+          <div class="project is-static">
             <span class="p-idx mono">03</span>
+            <span class="p-name">VEX Robotics</span>
+            <span class="p-desc">Autonomous code for competition robots.</span>
+            <span class="p-meta mono">2023–2025 · C++</span>
+            <span class="p-arrow" aria-hidden="true"></span>
+          </div>
+        </li>
+        <li data-build>
+          <a class="project" href="https://github.com/472seeyuh/472seeyuh.github.io">
+            <span class="p-idx mono">04</span>
             <span class="p-name">This website</span>
             <span class="p-desc">The site you're on.</span>
             <span class="p-meta mono">2026 · open source</span>

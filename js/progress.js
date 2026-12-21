@@ -18,7 +18,7 @@ export const BUY = { free: 20, special: 50 };
 // Pity: rolling a buddy you already have adds pity points, more for rarer
 // ones. At PITY_MAX the next roll (either kind) is sure to be epic or
 // better, and the counter starts again from 0.
-export const PITY = { common: 5, uncommon: 10, rare: 20, epic: 30, legendary: 50, secret: 50 };
+export const PITY = { common: 1, uncommon: 2, rare: 5, epic: 10, legendary: 20, secret: 20 };
 export const PITY_MAX = 100;
 
 // bits to go from level 1 to 2, 2 to 3, 3 to 4 and 4 to 5: the first is
