@@ -20,6 +20,16 @@ export const BUY = { free: 15, special: 30 };
 export const COSTS = [5, 15, 40, 100];
 export const upgradeCost = (level) => COSTS[level - 1];
 
+// each level is a tier with its own name and look: the panel, the buddy and
+// its collection square all change with it (style.css, [data-tier])
+export const TIERS = [
+  { level: 1, name: 'plain' },
+  { level: 2, name: 'spark' },
+  { level: 3, name: 'flare' },
+  { level: 4, name: 'blaze' },
+  { level: 5, name: 'crowned' },
+];
+
 // what each level adds to the pet's tint (level 5 adds two)
 export const PERKS = [
   { id: 'accents', level: 2, name: 'accents', about: 'the orange highlights, selections and focus rings take the color' },

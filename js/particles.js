@@ -458,6 +458,12 @@ export function initParticles({ canvas, section, hud }) {
   // ---- state
   let damage = 0, burst = 0, time = 0, ay = 0.4, last = performance.now(), running = false, raf = 0;
 
+  // a buddy levelling up jolts the shape apart (more at higher levels)
+  document.addEventListener('buddy:levelup', (e) => {
+    if (reduced) return;
+    burst = Math.max(burst, 0.25 + 0.3 * ((e.detail && e.detail.level) || 2));
+  });
+
   function morph() {
     if (!nextHomes) nextHomes = SHAPES[(shape + 1) % SHAPES.length].make(N);
     gl.bindBuffer(gl.ARRAY_BUFFER, homes);

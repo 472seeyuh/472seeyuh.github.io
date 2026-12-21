@@ -379,15 +379,15 @@ html:not(.js) .buddy-toggle { display: none; }
 }
 .buddy-dock[hidden], .buddy-pet[hidden], .bd-cell[hidden] { display: none; }
 .buddy-dock p { margin: 0; }
-.bd-head { display: flex; align-items: center; gap: 12px; padding: 0 10px; height: 34px; }
+.bd-head { display: flex; align-items: center; gap: 10px; padding: 0 10px; height: 34px; white-space: nowrap; }
 .bd-fold { padding: 0; border: 0; background: none; color: var(--fg); font: inherit; cursor: pointer; }
 .bd-fold::after { content: " −"; color: var(--dim); }
 .is-folded .bd-fold::after { content: " +"; }
-.bd-ready { flex: 1; color: var(--accent); }
+.bd-ready { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--accent); }
 .bd-owned { color: var(--fg); }
 .bd-bits { color: var(--dim); font-variant-numeric: tabular-nums; }
 .is-folded .bd-body { display: none; }
-.bd-body { display: grid; gap: 10px; padding: 10px; border-top: 1px solid var(--line); }
+.bd-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px; border-top: 1px solid var(--line); }
 .bd-stage { display: flex; align-items: center; gap: 12px; }
 .bd-reel {
   width: 64px; height: 64px; padding: 4px; flex: none;
@@ -410,7 +410,7 @@ html:not(.js) .buddy-toggle { display: none; }
   font: 500 13px var(--mono);
 }
 .bd-name-input:focus { outline: none; border-color: var(--accent); }
-.bd-care { display: grid; gap: 8px; }
+.bd-care { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .bd-care[hidden] { display: none; }
 .bd-level { display: flex; align-items: center; gap: 10px; }
 .bd-count { color: var(--dim); font-variant-numeric: tabular-nums; }
@@ -419,7 +419,6 @@ html:not(.js) .buddy-toggle { display: none; }
 .bd-lv {
   appearance: none; -webkit-appearance: none;
   padding: 2px 16px 2px 4px; margin-left: -4px;
-  width: 9ch; field-sizing: content;   /* as wide as the chosen level */
   border: 1px solid transparent; background: none; color: var(--fg);
   font: inherit; font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -431,7 +430,7 @@ html:not(.js) .buddy-toggle { display: none; }
 .bd-perks { display: flex; gap: 3px; }
 .bd-perks i { width: 10px; height: 6px; border: 1px solid var(--line-strong); }
 .bd-perks i.on { background: var(--perk, var(--fg)); border-color: var(--perk, var(--fg)); }
-.bd-next { flex: 1; text-align: right; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-next { flex: 1; min-width: 0; text-align: right; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bd-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bd-act {
   display: flex; justify-content: space-between; gap: 8px;
@@ -558,7 +557,7 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
    pinned to it (.wipe-pinned) until the wave arrives. The top bar inverts itself against whatever is under it,
    so it goes on top too. */
 .theme-wiping :is(.cat-canvas, .pend-canvas) { z-index: 91; }
-.theme-wiping :is(.swarm, .buddy-pet, .buddy-crown, .perk-dust) { z-index: 91; }
+.theme-wiping :is(.swarm, .buddy-pet, .buddy-crown, .buddy-aura, .perk-dust) { z-index: 91; }
 .theme-wiping .wipe-pinned { z-index: 92; }
 .theme-wiping .bar { z-index: 93; }
 
@@ -586,4 +585,150 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* ---------- Buddy tiers (js/buddy.js, [data-tier] = the buddy's level) ----------
+   Each tier keeps everything below it and adds one thing. --bt is the
+   buddy's own color. */
+.buddy-dock { --bt: var(--accent); }
+/* 2 spark: a color bar along the top of the panel, a pixel outline on the buddy */
+.buddy-dock[data-tier]:not([data-tier="1"]) { border-top: 3px solid var(--bt); }
+.buddy-pet:not([data-tier="1"]) {
+  filter: drop-shadow(3px 0 0 var(--bt)) drop-shadow(-3px 0 0 var(--bt)) drop-shadow(0 3px 0 var(--bt)) drop-shadow(0 -3px 0 var(--bt));
+}
+/* 3 flare: the whole frame in color, with corner brackets; sparkles (aura) */
+.buddy-dock:is([data-tier="3"], [data-tier="4"], [data-tier="5"]) { border-color: var(--bt); }
+.buddy-dock:is([data-tier="3"], [data-tier="4"], [data-tier="5"])::before {
+  content: ""; position: absolute; inset: -7px; pointer-events: none;
+  --k: linear-gradient(var(--bt), var(--bt));
+  background:
+    var(--k) top left / 14px 3px, var(--k) top left / 3px 14px,
+    var(--k) top right / 14px 3px, var(--k) top right / 3px 14px,
+    var(--k) bottom left / 14px 3px, var(--k) bottom left / 3px 14px,
+    var(--k) bottom right / 14px 3px, var(--k) bottom right / 3px 14px;
+  background-repeat: no-repeat;
+}
+.buddy-dock:is([data-tier="3"], [data-tier="4"], [data-tier="5"]) .bd-reel { border-color: var(--bt); }
+/* 4 blaze: hazard stripes march along the header; pixels orbit the buddy */
+.buddy-dock:is([data-tier="4"], [data-tier="5"]) .bd-head {
+  background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--bt) 26%, transparent) 0 5px, transparent 5px 10px);
+  background-size: 14.14px 14.14px;
+  animation: bt-march 0.9s linear infinite;
+}
+.buddy-dock:is([data-tier="4"], [data-tier="5"]) .bd-fold { color: var(--bt); }
+@keyframes bt-march { to { background-position: 14.14px 0; } }
+/* 5 crowned: a second frame, the level in color, rays behind the buddy, a crown */
+.buddy-dock[data-tier="5"] { outline: 1px solid var(--bt); outline-offset: 3px; }
+.buddy-dock[data-tier="5"] .bd-lv { color: var(--bt); font-weight: 500; }
+.buddy-dock[data-tier="5"] .bd-head { animation-duration: 0.45s; }
+:root[data-theme="light"] .buddy-dock[data-tier="5"] .bd-lv { color: color-mix(in oklab, var(--bt) 72%, #17171c); }
+@media (prefers-reduced-motion: reduce) { .buddy-dock .bd-head { animation: none !important; } }
+
+.buddy-aura { position: fixed; left: 0; top: 0; z-index: 53; pointer-events: none; image-rendering: pixelated; }
+.buddy-aura[hidden] { display: none; }
+
+/* a collection square shows its pet's level as a bar along the bottom */
+.bd-cell:not([data-lv="0"]):not([data-lv="1"])::before {
+  content: ""; position: absolute; left: 2px; bottom: 2px; height: 2px;
+  width: calc((100% - 4px) * (var(--lvf) / 4));
+  background: var(--bt);
+}
+.bd-cell[data-lv="2"] { --lvf: 1; }
+.bd-cell[data-lv="3"] { --lvf: 2; }
+.bd-cell[data-lv="4"] { --lvf: 3; }
+.bd-cell[data-lv="5"] { --lvf: 4; border-color: var(--bt); }
+
+/* the panel when a level lands: the frame flashes, the new perk bar fills in steps */
+.buddy-dock.is-lvup { animation: bd-flash 1.1s steps(1) both; }
+@keyframes bd-flash {
+  0%, 20%, 40% { background: color-mix(in oklab, var(--bt) 30%, var(--bg)); }
+  10%, 30%, 50%, 100% { background: var(--bg); }
+}
+.buddy-dock.is-lvup .bd-perks i.just { animation: bd-pip 1.4s steps(2) 3; }
+@keyframes bd-pip { 50% { background: var(--fg); border-color: var(--fg); transform: scaleY(2); } }
+.buddy-dock.is-lvup .bd-lv { animation: bd-lv 0.6s var(--ease); }
+@keyframes bd-lv { 0% { transform: scale(1.9); color: var(--bt); } }
+
+/* ---------- Level-up celebration (js/levelup.js) ---------- */
+.lvup-fx { position: fixed; inset: 0; z-index: 95; pointer-events: none; image-rendering: pixelated; }
+.lvup {
+  --ct: var(--c);
+  position: fixed; left: 0; right: 0; top: 50%; z-index: 96;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--fg);
+}
+:root[data-theme="light"] .lvup { --ct: color-mix(in oklab, var(--c) 70%, #17171c); }
+.lvup-band {
+  position: relative; overflow: hidden;
+  display: grid; justify-items: center; gap: 10px;
+  padding: 26px var(--pad) 30px;
+  background: var(--bg);
+  border-block: 3px solid var(--c);
+  animation: lvup-in 0.32s steps(8) both;
+}
+/* hazard stripes sliding behind everything */
+.lvup-band::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: repeating-linear-gradient(-45deg, color-mix(in oklab, var(--c) 14%, transparent) 0 14px, transparent 14px 28px);
+  background-size: 39.6px 39.6px;
+  animation: lvup-stripes 0.6s linear infinite;
+}
+.lvup-band > * { position: relative; }
+.lvup-kicker { color: var(--dim); }
+.lvup-big {
+  display: flex; align-items: baseline; gap: 0.12em;
+  font: 400 clamp(5.5rem, 19vw, 15rem)/0.82 var(--font);
+  letter-spacing: -0.06em;
+  color: var(--ct);
+  animation: lvup-slam 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.12s both;
+}
+.lvup-lv { font-size: 0.42em; color: var(--fg); letter-spacing: -0.03em; }
+.lvup-roll { display: inline-grid; height: 1em; overflow: hidden; }
+.lvup-roll span { grid-area: 1 / 1; line-height: 1; animation: lvup-roll-out 0.38s cubic-bezier(0.6, 0, 0.2, 1) 0.55s both; }
+.lvup-roll span + span { animation-name: lvup-roll-in; }
+.lvup-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lvup-tier { font-size: 13px; color: var(--fg); animation: lvup-pop 0.01s 0.75s both; }
+.lvup-tier b { color: var(--ct); font-weight: 500; }
+.lvup-pips { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lvup-pips li {
+  display: grid; place-items: center;
+  min-width: 9ch; padding: 4px 6px;
+  border: 1px solid var(--line-strong);
+  font: 400 10.5px/1 var(--mono); color: var(--dim);
+}
+.lvup-pips li.on { border-color: var(--c); color: var(--fg); }
+.lvup-pips li.new {
+  border-color: var(--c); background: var(--c); color: var(--on);
+  animation: lvup-new 0.9s steps(1) 0.85s both;
+}
+.lvup-perks { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; text-align: center; max-width: 60ch; }
+.lvup-perks li { animation: lvup-pop 0.01s 1.05s both; }
+.lvup-perks li + li { animation-delay: 1.25s; }
+.lvup-perks b { color: var(--ct); font-weight: 500; }
+.lvup-stamp {
+  position: absolute; right: max(var(--pad), 50% - 26rem); top: 22%;
+  padding: 6px 14px;
+  border: 3px solid var(--c);
+  font-size: clamp(1.4rem, 3vw, 2.4rem); font-weight: 500; color: var(--ct);
+  transform: rotate(-8deg);
+  animation: lvup-stamp 0.4s cubic-bezier(0.3, 1.8, 0.5, 1) 1.15s both;
+}
+.lvup-5 .lvup-band { padding-block: 40px 44px; border-block-width: 6px; }
+.lvup-5 .lvup-band::before { animation-duration: 0.3s; }
+.lvup.is-leaving .lvup-band { animation: lvup-out 0.4s steps(8) both; }
+@keyframes lvup-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lvup-out { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+@keyframes lvup-stripes { to { background-position: 39.6px 0; } }
+@keyframes lvup-slam { from { transform: scale(3.2); opacity: 0; } 30% { opacity: 1; } }
+@keyframes lvup-roll-out { to { transform: translateY(-100%); } }
+@keyframes lvup-roll-in { from { transform: translateY(100%); } }
+@keyframes lvup-pop { from { visibility: hidden; } }
+@keyframes lvup-new { 0%, 22%, 44%, 66% { background: var(--fg); border-color: var(--fg); } 11%, 33%, 55%, 100% { background: var(--c); border-color: var(--c); } }
+@keyframes lvup-stamp { from { transform: rotate(-8deg) scale(4); opacity: 0; } }
+@media (max-width: 520px) {
+  .lvup-pips li { min-width: 0; padding: 4px; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lvup *, .lvup-band, .lvup-band::before, .buddy-dock.is-lvup, .buddy-dock.is-lvup * { animation: none !important; }
 }

@@ -20,7 +20,8 @@
 import { PETS, RARITIES, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
-import { MAX_LEVEL, PERKS, SELL, BUY, upgradeCost, levelOf, reachedOf, petCount, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
+import { celebrate } from './levelup.js';
+import { MAX_LEVEL, TIERS, PERKS, SELL, BUY, upgradeCost, levelOf, reachedOf, petCount, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 1 * 60 * 1000;
 const SPECIAL_EVERY = 3 * 60 * 1000;
@@ -141,6 +142,16 @@ export function initBuddy({ toggle }) {
   crown.style.height = `${crown.height * PX}px`;
   document.body.append(crown);
   let crownAt = [0, 0];
+  // each tier from 3 up adds something around the buddy (sparkles, orbiting
+  // pixels, then rays), drawn on a canvas that follows it, under it
+  const AURA_PAD = 30;
+  const aura = document.createElement('canvas');
+  aura.className = 'buddy-aura';
+  aura.setAttribute('aria-hidden', 'true');
+  aura.hidden = true;
+  document.body.append(aura);
+  const auraG = aura.getContext('2d');
+  let tier = 1, tierColor = '#ff4d1a', auraFg = '#e8e8e3';
   function placeCrown() {
     // on top of its head: the highest pixels in the middle third of the sprite
     const { size, data } = petPixels(byId[state.active]);
@@ -188,6 +199,8 @@ export function initBuddy({ toggle }) {
       b.title = have ? `${nm} · ${p.rarity} · lv ${lv}${have > 1 ? ` · ${have - 1} spare` : ''}` : `??? · ${p.rarity}`;
       b.setAttribute('aria-label', have ? `${nm}, ${p.rarity}, level ${lv}${have > 1 ? `, ${have - 1} spare` : ''}${state.active === p.id ? ', your buddy' : ''}` : `not found yet, ${p.rarity}`);
       b.classList.toggle('has-spares', have > 1);
+      b.dataset.lv = have ? lv : 0;
+      b.style.setProperty('--bt', p.tint);
     }
     if (state.active) {
       paintPet(pet, byId[state.active]);
@@ -198,6 +211,19 @@ export function initBuddy({ toggle }) {
       placeCrown();
     }
     crown.hidden = pet.hidden || !state.active || levelOf(state, state.active) < MAX_LEVEL;
+    // the tier look: panel, buddy and aura (style.css [data-tier])
+    tier = state.active ? levelOf(state, state.active) : 1;
+    tierColor = state.active ? byId[state.active].tint : tierColor;
+    for (const el of [dock, pet]) {
+      el.dataset.tier = tier;
+      el.style.setProperty('--bt', tierColor);
+    }
+    aura.hidden = pet.hidden || tier < 3;
+    auraFg = cssColor('--fg').css;
+    if (!aura.hidden) {
+      aura.width = aura.height = SIZE + AURA_PAD * 2;
+      aura.style.width = aura.style.height = `${aura.width}px`;
+    }
     if (state.active && !spinning && !editing) {
       paintPet(reel, byId[state.active]);
       if (!result.dataset.fresh) showResult(byId[state.active], null);
@@ -229,11 +255,13 @@ export function initBuddy({ toggle }) {
     // the level menu: any level up to the highest this pet has reached
     let opts = '';
     for (let k = 1; k <= MAX_LEVEL; k++) {
-      opts += `<option value="${k}"${k > top ? ' disabled' : ''}${k === lv ? ' selected' : ''}>lv ${k}${k > top ? ' · locked' : k === MAX_LEVEL ? ' max' : ''}</option>`;
+      opts += `<option value="${k}"${k > top ? ' disabled' : ''}${k === lv ? ' selected' : ''}>lv ${k} · ${TIERS[k - 1].name}${k > top ? ' · locked' : ''}</option>`;
     }
     // only rebuilt when it changes, so an open menu isn't closed under you
     if (lvEl.dataset.opts !== opts) { lvEl.innerHTML = opts; lvEl.dataset.opts = opts; }
     lvEl.value = String(lv);
+    // as wide as the chosen level's label (the font is monospaced)
+    lvEl.style.width = `calc(${lvEl.options[lv - 1].text.length}ch + 22px)`;
     lvEl.disabled = spinning || top < 2;
     lvEl.title = top < 2 ? 'level up to unlock more levels to choose from' : `show ${nameOf(state, id)} at any level up to ${top}`;
     [...perksEl.children].forEach((i, k) => {
@@ -275,9 +303,24 @@ export function initBuddy({ toggle }) {
     const gained = PERKS.filter((k) => k.level === lv + 1);
     changed();
     render();
-    if (lv + 1 === MAX_LEVEL) note(`level ${MAX_LEVEL}, the top! pixel dust now drifts up the page, the particle shape takes the color, and ${nameOf(state, id)} wears a crown`);
-    else note(`level ${lv + 1}: new tint perk, ${gained.map((k) => `${k.name}: ${k.about}`).join('; ')}`);
-    hop(`lv ${lv + 1}!`);
+    const nm = nameOf(state, id), to = TIERS[lv];
+    if (lv + 1 === MAX_LEVEL) note(`level ${MAX_LEVEL}, ${to.name}! pixel dust now drifts up the page, the particle shape takes the color, and ${nm} wears a crown`);
+    else note(`level ${lv + 1}, ${to.name}: new tint perk, ${gained.map((k) => `${k.name}: ${k.about}`).join('; ')}`);
+    // the celebration starts from the buddy (or the panel if it's hidden)
+    let cx, cy;
+    if (!pet.hidden) { cx = x + SIZE / 2; cy = y + SIZE / 2; leapUp(); }
+    else { const r = lvEl.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    celebrate({ level: lv + 1, x: cx, y: cy, color: byId[id].tint, name: nm, gained });
+    dock.classList.remove('is-lvup');
+    void dock.offsetWidth;   // restart the panel's flash
+    dock.classList.add('is-lvup');
+    clearTimeout(lvupTimer);
+    lvupTimer = setTimeout(() => dock.classList.remove('is-lvup'), 2400);
+    [...perksEl.children].forEach((i, k) => i.classList.toggle('just', gained.includes(PERKS[k])));
+    say.textContent = `lv ${lv + 1} · ${to.name}!`;
+    say.classList.add('is-on');
+    clearTimeout(sayTimer);
+    sayTimer = setTimeout(() => say.classList.remove('is-on'), 2600);
   });
   lvEl.addEventListener('change', () => {
     const id = state.active;
@@ -459,6 +502,15 @@ export function initBuddy({ toggle }) {
     y: innerHeight - SIZE - 14,
   });
   let x = 0, y = 0, tx = 0, ty = 0, dir = 1, mode = 'rest', until = 0, jump = 0, placed = false;
+  // levelling up: a big leap with a full flip, growing as it goes
+  const LEAP = 1.05;
+  let leap = 0;
+  function leapUp() {
+    if (reduced) return;
+    leap = LEAP;
+    if (mode === 'walk') { mode = 'rest'; until = performance.now() + 4000; }
+  }
+  let lvupTimer = 0;
   let running = false, last = 0;
   // picked up: where on the pet you're holding it, its velocity, and its tilt
   // (a damped spring, so it swings behind your cursor and wobbles when let go)
@@ -532,6 +584,16 @@ export function initBuddy({ toggle }) {
     if (mode === 'walk') lift = Math.floor(now / 140) % 2 ? 4 : 0;
     else if (mode === 'rest' && !reduced) lift = Math.floor(now / 900) % 2 ? 0 : 1;
     if (jump > 0) { jump = Math.max(0, jump - dt); lift += Math.sin((1 - jump / 0.45) * Math.PI) * 22; }
+    let flip = 0, grow = 1;
+    if (leap > 0) {
+      leap = Math.max(0, leap - dt);
+      const p = 1 - leap / LEAP;
+      // up fast, hang at the top through the flip, down fast
+      lift += Math.sin(p * Math.PI) * Math.max(0, Math.min(130, y - 60 + SIZE));
+      flip = (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2) * 360 * dir;
+      grow = 1 + Math.sin(p * Math.PI) * 0.6;
+      if (leap === 0) squash = 1;
+    }
     // a quick squash as it lands after being put down
     let sy = 1;
     if (squash > 0) { squash = Math.max(0, squash - dt / 0.3); sy = 1 - Math.sin(squash * Math.PI) * 0.14; }
@@ -541,14 +603,64 @@ export function initBuddy({ toggle }) {
     pet.style.transform =
       `translate(${x.toFixed(1)}px, ${(y - lift).toFixed(1)}px) ` +
       `translate(${ox.toFixed(1)}px, ${oy.toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) translate(${(-ox).toFixed(1)}px, ${(-oy).toFixed(1)}px) ` +
+      `translate(${SIZE / 2}px, ${SIZE / 2}px) rotate(${flip.toFixed(1)}deg) scale(${grow.toFixed(3)}) translate(${-SIZE / 2}px, ${-SIZE / 2}px) ` +
       `translate(${SIZE / 2}px, ${SIZE}px) scale(${dir * (2 - sy)}, ${sy}) translate(${-SIZE / 2}px, ${-SIZE}px)`;
+    if (!aura.hidden) {
+      aura.style.transform = `translate(${(x - AURA_PAD).toFixed(1)}px, ${(y - lift - AURA_PAD).toFixed(1)}px)`;
+      drawAura(reduced ? 0 : now);
+    }
     if (!crown.hidden) crown.style.transform = `${pet.style.transform} translate(${crownAt[0].toFixed(1)}px, ${crownAt[1].toFixed(1)}px)`;
     // footprints tint perk: a pixel print every few steps, left then right
     if (mode === 'walk' && !reduced && document.documentElement.dataset.tintPerks?.includes('footprints')) {
       stepDist += SPEED * dt;
       if (stepDist > 16) { stepDist = 0; footprint(x + SIZE / 2 + (stepSide = -stepSide) * 5, y + SIZE - 3); }
     }
-    if (say.classList.contains('is-on')) say.style.transform = `translate(${(x + SIZE / 2).toFixed(1)}px, ${(y - lift - 8).toFixed(1)}px) translate(-50%, -100%)`;
+    if (say.classList.contains('is-on')) {
+      // centered over the buddy, but never past the edges of the screen
+      const half = say.offsetWidth / 2, sx = Math.min(Math.max(x + SIZE / 2, half + 6), innerWidth - half - 6);
+      say.style.transform = `translate(${sx.toFixed(1)}px, ${(y - lift - 8).toFixed(1)}px) translate(-50%, -100%)`;
+    }
+  }
+  // tier 3: sparkles blink around it; tier 4: + pixels orbit it;
+  // tier 5: + rays turn slowly behind it (and the crown)
+  function drawAura(now) {
+    const S = aura.width, c = S / 2, g = auraG;
+    g.clearRect(0, 0, S, S);
+    const fg = auraFg;
+    const t = now / 1000;
+    if (tier >= 5) {
+      g.fillStyle = tierColor;
+      g.globalAlpha = 0.55;
+      for (let i = 0; i < 12; i++) {
+        const a = t * 0.5 + (i / 12) * Math.PI * 2;
+        for (let r = SIZE * 0.42; r < c - 2; r += 6) {
+          g.fillRect(Math.round((c + Math.cos(a) * r) / 3) * 3 - 1.5, Math.round((c + Math.sin(a) * r) / 3) * 3 - 1.5, 3, 3);
+        }
+      }
+      g.globalAlpha = 1;
+    }
+    if (tier >= 4) {
+      const rx = SIZE / 2 + 16, ry = rx * 0.32;
+      for (let i = 0; i < 6; i++) {
+        const a = t * 2.2 + (i / 6) * Math.PI * 2;
+        g.fillStyle = i % 2 ? fg : tierColor;
+        g.fillRect(Math.round((c + Math.cos(a) * rx) / 3) * 3 - 3, Math.round((c + SIZE * 0.18 + Math.sin(a) * ry) / 3) * 3 - 3, 6, 6);
+      }
+    }
+    if (tier >= 3) {
+      for (let i = 0; i < 4; i++) {
+        // each sparkle blinks on its own beat at a spot that moves each blink
+        const beat = t * 1.3 + i * 0.37, n = Math.floor(beat), k = beat - n;
+        const h = Math.sin((n + 1) * 91.7 + i * 13.1) * 43758.5;
+        const a = (h - Math.floor(h)) * Math.PI * 2, r = SIZE * 0.45 + ((h * 7) % 1 + 1) % 1 * (AURA_PAD - 6);
+        const arm = [0, 3, 6, 3, 0][Math.min(4, Math.floor(k * 5))];
+        if (!arm) continue;
+        const sx = Math.round((c + Math.cos(a) * r) / 3) * 3, sy = Math.round((c + Math.sin(a) * r) / 3) * 3;
+        g.fillStyle = i % 2 ? tierColor : fg;
+        g.fillRect(sx - 1.5, sy - 1.5 - arm, 3, 3 + arm * 2);
+        g.fillRect(sx - 1.5 - arm, sy - 1.5, 3 + arm * 2, 3);
+      }
+    }
   }
   let stepDist = 0, stepSide = 1;
   function footprint(fx, fy) {
