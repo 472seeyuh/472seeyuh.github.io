@@ -124,6 +124,13 @@ const nextFrame = () => new Promise(requestAnimationFrame);
 // Run cb once the wave has reached the middle of el (right away if no wipe
 // is running, or once it ends).
 let liquid = null;
+
+// The wipe's mask while one runs (null otherwise), for js/sky.js, which
+// draws the old theme's sky where the wave hasn't reached yet. Its alpha is
+// high where the old theme still shows; drawn is false until the first frame.
+export function wipeMask() {
+  return liquid ? { canvas: liquid.canvas, drawn: !!liquid.drawn } : null;
+}
 export function whenWaveReaches(el, cb) {
   if (!liquid) { cb(); return; }
   const check = () => {

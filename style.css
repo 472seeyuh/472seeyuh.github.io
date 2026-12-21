@@ -62,12 +62,13 @@
    lv 25 (crown) in js/particles.js and js/buddy.js */
 
 /* ---------- Base ---------- */
+.sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--bg); scroll-behavior: smooth; }
 body {
   position: relative;
   margin: 0;
-  background: var(--bg);
+  background: transparent;   /* the sky (js/sky.js) shows through; html keeps --bg */
   color: var(--fg);
   font: 400 17px/1.55 var(--font);
   -webkit-font-smoothing: antialiased;

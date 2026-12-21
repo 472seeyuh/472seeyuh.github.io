@@ -6,6 +6,7 @@ import { initPendulum, COUNT as PEND_COUNT, MAX_COUNT as PEND_MAX, SPREAD as PEN
 import { initBuddy } from './buddy.js';
 import { initTint } from './tint.js';
 import { initPerks } from './perks.js';
+import { initSky } from './sky.js';
 import { slider } from './slider.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -19,6 +20,7 @@ function safely(name, fn) {
 $('.year').textContent = new Date().getFullYear();
 
 safely('theme', initTheme);
+safely('sky', initSky);
 
 const swarmOk = safely('swarm', () => { initSwarm({ meter: $('.build-meter') }); return true; });
 if (!swarmOk) document.documentElement.classList.remove('build-on');
