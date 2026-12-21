@@ -11,7 +11,7 @@
 // js/progress.js), listed in data-tint-perks on <html> for the CSS and
 // scripts that draw them.
 
-import { PETS } from './pets.js';
+import { PETS, isSecret } from './pets.js';
 import { readBuddy, levelOf, perksAt, nameOf } from './progress.js';
 
 const KEY = 'tint';
@@ -31,6 +31,22 @@ export function initTint({ button }) {
   document.body.append(menu);
   button.setAttribute('aria-controls', menu.id);
 
+  // The rainbow dragon's tint goes round the color wheel: a step every few
+  // seconds (the canvases reread the color on each step, so not every frame).
+  // Still with reduce motion.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let cycle = 0, hue = 0;
+  const hex = (h) => {
+    const S = 0.85, L = 0.6, a = S * Math.min(L, 1 - L);   // hsl(h, 85%, 60%)
+    const f = (n) => { const k = (n + h / 30) % 12; return Math.round(255 * (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  };
+  function spin(on) {
+    if (on && !cycle && !reduced.matches) {
+      cycle = setInterval(() => { hue = (hue + 15) % 360; root.style.setProperty('--tint', hex(hue)); }, 2500);
+    } else if (!on && cycle) { clearInterval(cycle); cycle = 0; }
+  }
+
   let current = 'none';
   function apply(id) {
     const pet = PETS.find((p) => p.id === id);
@@ -41,7 +57,10 @@ export function initTint({ button }) {
       root.dataset.tint = pet.id;
       if (perks) root.dataset.tintPerks = perks; else delete root.dataset.tintPerks;
       try { localStorage.setItem(KEY, JSON.stringify({ id: pet.id, color: pet.tint, perks })); } catch {}
+      if (pet.rainbow) root.style.setProperty('--tint', hex(hue));
+      spin(!!pet.rainbow);
     } else {
+      spin(false);
       root.style.removeProperty('--tint');
       delete root.dataset.tint;
       delete root.dataset.tintPerks;
@@ -59,12 +78,13 @@ export function initTint({ button }) {
   let items = [], active = -1;
   function build() {
     const buddy = readBuddy(), have = buddy.owned || {};
-    const list = [{ id: 'none', name: 'none', open: true }, ...PETS.map((p) => ({
+    // the secret buddy's tint is only listed once you have it
+    const list = [{ id: 'none', name: 'none', open: true }, ...PETS.filter((p) => !isSecret(p) || have[p.id]).map((p) => ({
       id: p.id, name: nameOf(buddy, p.id), tint: p.tint, open: !!have[p.id],
-      perks: perksAt(levelOf(buddy, p.id)).length,
+      perks: perksAt(levelOf(buddy, p.id)).length, rainbow: !!p.rainbow,
     }))];
     const n = list.filter((t) => t.open).length - 1;
-    menu.innerHTML = `<li class="tm-head" role="presentation">tints ${n}/${PETS.length}</li>`;
+    menu.innerHTML = `<li class="tm-head" role="presentation">tints ${n}/${list.length - 1}</li>`;
     items = list.map((t) => {
       const li = document.createElement('li');
       li.id = `tint-${t.id}`;
@@ -75,6 +95,7 @@ export function initTint({ button }) {
       const sw = document.createElement('span');
       sw.className = 'tm-sw';
       if (t.open && t.tint) sw.style.setProperty('--sw', t.tint);
+      if (t.open && t.rainbow) sw.classList.add('is-rainbow');
       const nm = document.createElement('span');
       nm.className = 'tm-name';
       nm.textContent = t.open ? t.name.toLowerCase() : '???';

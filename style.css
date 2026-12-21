@@ -506,6 +506,15 @@ html:not(.js) .buddy-toggle { display: none; }
 .hit-rare { --r: #4d8dff; }
 .hit-epic { --r: #ff5ca8; }
 .hit-legendary { --r: #ffb800; }
+/* the secret rarity (the rainbow dragon): its color goes round the rainbow */
+@property --r { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@keyframes r-rainbow {
+  0%, 100% { --r: #ff4d5e; } 17% { --r: #ff9a3c; } 33% { --r: #ffd84a; }
+  50% { --r: #4fd66a; } 67% { --r: #4aa8ff; } 83% { --r: #9a6bff; }
+}
+.r-secret, .hit-secret { --r: #ff4d5e; animation: r-rainbow 6s linear infinite; }
+.tm-sw.is-rainbow { background: linear-gradient(90deg, #ff4d5e, #ffd84a, #4fd66a, #4aa8ff, #9a6bff); }
+@media (prefers-reduced-motion: reduce) { .r-secret, .hit-secret { animation: none; } }
 .buddy-pet {
   position: fixed; left: 0; top: 0; z-index: 54;
   image-rendering: pixelated;

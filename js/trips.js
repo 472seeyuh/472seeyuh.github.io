@@ -12,11 +12,12 @@
 // writes the buddy collection itself: bits it pays out wait under
 // 'tripBits' until js/buddy.js collects them.
 
-import { PETS } from './pets.js';
+import { PETS, SECRET } from './pets.js';
 import { readBuddy, levelOf } from './progress.js';
 
 export const KEY = 'trips';
 export const BITS_KEY = 'tripBits';
+export const PETS_KEY = 'tripPets';
 export const SLOTS = 3;
 const MIN = 60 * 1000;
 
@@ -91,7 +92,8 @@ export function onTrips(cb) {
 export function luckOf(petId, buddy = readBuddy()) {
   const p = byId[petId];
   if (!p) return 0;
-  return (levelOf(buddy, petId) - 1) * 0.04 + RARITY_ORDER.indexOf(p.rarity) * 0.03;
+  const r = p.rarity === 'secret' ? RARITY_ORDER.length : RARITY_ORDER.indexOf(p.rarity);
+  return (levelOf(buddy, petId) - 1) * 0.04 + r * 0.03;
 }
 
 // What a pet brings back from dest: a cosmetic, and bits if it's a repeat.
@@ -125,6 +127,21 @@ export function takeBits() {
   let n = 0;
   try { n = Number(localStorage.getItem(BITS_KEY)) || 0; localStorage.removeItem(BITS_KEY); } catch {}
   return Math.max(0, Math.floor(n));
+}
+
+// The secret rainbow dragon can follow a buddy home from deep sky.
+export const stowaway = (dest) => (dest.id === 'deep' && Math.random() < SECRET.deepSky ? SECRET.id : null);
+// Hand a pet to the collection, the same way as bits.
+export function payPet(id) {
+  let have = {};
+  try { have = JSON.parse(localStorage.getItem(PETS_KEY) || '{}') || {}; } catch {}
+  have[id] = (have[id] || 0) + 1;
+  try { localStorage.setItem(PETS_KEY, JSON.stringify(have)); } catch {}
+}
+export function takePets() {
+  let have = {};
+  try { have = JSON.parse(localStorage.getItem(PETS_KEY) || '{}') || {}; localStorage.removeItem(PETS_KEY); } catch {}
+  return have;
 }
 
 // The buddy the cosmetics show (the one you picked on the home page, or any you own).

@@ -17,7 +17,7 @@ import { sparkle } from './levelup.js';
 import { cssColor, onColorChange } from './colors.js';
 import {
   DESTS, COSMETICS, SLOTS, RARITY_ORDER,
-  readTrips, saveTrips, destOf, cosmeticOf, rollFind, payBits, luckOf, onTrips, activeCosmetics,
+  readTrips, saveTrips, destOf, cosmeticOf, rollFind, payBits, payPet, stowaway, luckOf, onTrips, activeCosmetics,
 } from './trips.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -145,6 +145,7 @@ function renderCrew() {
           <b>${c.name}</b>
           <p class="ex-about">${c.about}</p>
         </div>
+        ${s.stowaway && byId[s.stowaway] ? `<div class="ex-got ex-stow r-${byId[s.stowaway].rarity}"><p class="mono"><span class="ex-r">${byId[s.stowaway].rarity}</span> · followed it home</p><div class="ex-who"><canvas class="ex-sprite ex-stow-sprite" aria-hidden="true"></canvas><div><b>${esc(byId[s.stowaway].name)}</b><span class="mono ex-where">waiting for you on the home page</span></div></div></div>` : ''}
         <div class="ex-acts mono">
           <button type="button" class="ex-again">send again · ${mins(d.time)}</button>
           <button type="button" class="ex-done">done</button>
@@ -155,6 +156,8 @@ function renderCrew() {
       $('.ex-again', card).addEventListener('click', () => { choice[i] = { pet: s.pet, dest: s.dest }; trips.slots[i] = null; send(i); });
       $('.ex-done', card).addEventListener('click', () => { choice[i] = { pet: s.pet, dest: s.dest }; trips.slots[i] = null; saveTrips(trips); });
     }
+    const stow = $('.ex-stow-sprite', card);
+    if (stow) { paintPet(stow, byId[s.stowaway]); stow.style.setProperty('--px', `${petPixels(byId[s.stowaway]).size * 2}px`); }
     if (p) {
       const cv = $('.ex-sprite', card);
       paintPet(cv, p);
@@ -183,6 +186,9 @@ function open(i, btn) {
   s.find = find;
   trips.finds[find.id] = (trips.finds[find.id] || 0) + 1;
   if (find.bits) payBits(find.bits);
+  // now and then, something follows it home from deep sky
+  const extra = stowaway(destOf(s.dest));
+  if (extra) { s.stowaway = extra; payPet(extra); }
   const r = btn.getBoundingClientRect(), c = cosmeticOf(find.id);
   sparkle({ level: Math.min(5, RARITY_ORDER.indexOf(c.rarity) + 2), x: r.left + r.width / 2, y: r.top + r.height / 2, color: RCOLOR[c.rarity] });
   saveTrips(trips);

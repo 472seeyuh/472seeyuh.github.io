@@ -17,7 +17,15 @@ export const RARITIES = [
   { id: 'rare', res: 24, free: 12, special: 28 },
   { id: 'epic', res: 28, free: 5, special: 16 },
   { id: 'legendary', res: 32, free: 1, special: 6 },
+  // the secret 21st buddy: never in the normal odds (see SECRET below)
+  { id: 'secret', res: 36, free: 0, special: 0 },
 ];
+
+// The rainbow dragon is a secret: it isn't in the collection, the tint menu
+// or the roll reel until you have it. A special roll has a small chance of
+// it, and so does a trip to deep sky (js/trips.js).
+export const SECRET = { id: 'rainbowdragon', special: 0.005, deepSky: 0.025 };
+export const isSecret = (p) => p.rarity === 'secret';
 
 // ---- shapes (coordinates and sizes as fractions of the sprite)
 const E = (cx, cy, rx, ry, c, flat) => ({ t: 'e', cx, cy, rx, ry, c, flat });
@@ -359,6 +367,71 @@ export const PETS = [
       E(0.5, 0.3, 0.15, 0.13, '#ff7a1a'),
       P([[0.46, 0.34], [0.54, 0.34], [0.5, 0.42]], '#ffe680', FLAT),
       M(EYE(0.41, 0.29)),
+    ],
+  },
+
+  // ================= secret: 36×36, a dragon side-on with its wings up, the rainbow in its wings
+  {
+    id: 'rainbowdragon', name: 'Rainbow Dragon', rarity: 'secret', tint: '#b36bff', rainbow: true,
+    shapes: [
+      // the far wing, peeking up behind the neck
+      P([[0.56, 0.5], [0.6, 0.14], [0.68, 0.1], [0.66, 0.24], [0.7, 0.3], [0.62, 0.48]], '#5a3fb0'),
+      // the far legs, in shadow
+      L(0.57, 0.66, 0.6, 0.78, 0.065, '#5a3fb0'),
+      L(0.6, 0.78, 0.58, 0.9, 0.055, '#5a3fb0'),
+      L(0.42, 0.7, 0.36, 0.8, 0.065, '#5a3fb0'),
+      L(0.36, 0.8, 0.42, 0.91, 0.055, '#5a3fb0'),
+      // the tail, ending in a spade
+      L(0.32, 0.62, 0.16, 0.7, 0.11, '#7b5cff'),
+      L(0.16, 0.7, 0.08, 0.84, 0.085, '#7b5cff'),
+      P([[0.07, 0.8], [0.0, 0.9], [0.05, 0.99], [0.14, 0.9]], '#ff5a6e'),
+      // the body and belly
+      E(0.47, 0.62, 0.2, 0.13, '#7b5cff'),
+      E(0.5, 0.68, 0.15, 0.06, '#ffd84a', FLAT),
+      R(0.4, 0.665, 0.2, 0.012, '#e0a820', FLAT),
+      // the near back leg: a strong thigh, shin and claws
+      E(0.35, 0.68, 0.1, 0.1, '#7b5cff'),
+      L(0.33, 0.72, 0.27, 0.82, 0.08, '#7b5cff'),
+      L(0.27, 0.82, 0.32, 0.92, 0.065, '#7b5cff'),
+      E(0.35, 0.94, 0.06, 0.03, '#6a4ae6'),
+      // the neck and head
+      L(0.6, 0.6, 0.72, 0.32, 0.12, '#7b5cff'),
+      L(0.62, 0.6, 0.71, 0.4, 0.05, '#ffd84a', FLAT),
+      E(0.76, 0.25, 0.11, 0.085, '#7b5cff'),
+      P([[0.8, 0.2], [0.99, 0.27], [0.97, 0.31], [0.8, 0.31]], '#8d72ff'),
+      P([[0.8, 0.31], [0.95, 0.33], [0.84, 0.36]], '#7b5cff'),
+      R(0.81, 0.31, 0.15, 0.015, '#3a2580', FLAT),
+      P([[0.9, 0.31], [0.92, 0.34], [0.93, 0.31]], '#fff1c8', FLAT),
+      E(0.95, 0.27, 0.012, 0.012, '#3a2580', FLAT),
+      P([[0.76, 0.18], [0.86, 0.21], [0.78, 0.22]], '#5a3fb0', FLAT),
+      // swept-back horns and a frill
+      P([[0.72, 0.2], [0.58, 0.08], [0.7, 0.23]], '#fff1c8'),
+      P([[0.77, 0.18], [0.66, 0.03], [0.79, 0.19]], '#fff1c8'),
+      P([[0.68, 0.28], [0.62, 0.3], [0.67, 0.33]], '#ff5a6e', FLAT),
+      // spines down the neck and back
+      P([[0.66, 0.36], [0.62, 0.32], [0.65, 0.4]], '#fff1c8', FLAT),
+      P([[0.61, 0.46], [0.56, 0.43], [0.6, 0.5]], '#fff1c8', FLAT),
+      P([[0.38, 0.5], [0.34, 0.44], [0.42, 0.5]], '#fff1c8', FLAT),
+      P([[0.26, 0.58], [0.22, 0.53], [0.29, 0.58]], '#fff1c8', FLAT),
+      // the near front leg
+      L(0.63, 0.64, 0.67, 0.78, 0.08, '#7b5cff'),
+      L(0.67, 0.78, 0.65, 0.91, 0.065, '#7b5cff'),
+      E(0.69, 0.93, 0.06, 0.03, '#6a4ae6'),
+      // the near wing: one panel of the rainbow between each pair of fingers
+      P([[0.36, 0.12], [0.14, 0.04], [0.14, 0.12], [0.06, 0.2]], '#ff5a6e'),
+      P([[0.36, 0.12], [0.06, 0.2], [0.11, 0.27], [0.05, 0.36]], '#ff9a3c'),
+      P([[0.36, 0.12], [0.05, 0.36], [0.13, 0.4], [0.12, 0.5]], '#ffd84a'),
+      P([[0.36, 0.12], [0.12, 0.5], [0.22, 0.5], [0.26, 0.58]], '#4fd66a'),
+      P([[0.36, 0.12], [0.26, 0.58], [0.34, 0.54], [0.42, 0.56], [0.5, 0.48]], '#4aa8ff'),
+      // the wing's bones
+      L(0.5, 0.48, 0.36, 0.12, 0.035, '#5a3fb0', FLAT),
+      L(0.36, 0.12, 0.14, 0.04, 0.02, '#5a3fb0', FLAT),
+      L(0.36, 0.12, 0.06, 0.2, 0.02, '#5a3fb0', FLAT),
+      L(0.36, 0.12, 0.05, 0.36, 0.02, '#5a3fb0', FLAT),
+      L(0.36, 0.12, 0.12, 0.5, 0.02, '#5a3fb0', FLAT),
+      L(0.36, 0.12, 0.26, 0.58, 0.02, '#5a3fb0', FLAT),
+      P([[0.35, 0.1], [0.38, 0.03], [0.39, 0.12]], '#fff1c8', FLAT),
+      EYE(0.78, 0.23),
     ],
   },
 ].map((p) => ({ ...p, shapes: p.shapes.flat() }));

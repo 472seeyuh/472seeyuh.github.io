@@ -17,12 +17,12 @@
 // Everything (collection, names, levels, bits, timers, on/off) is saved in
 // this browser's localStorage, so the timers keep running across visits.
 
-import { PETS, RARITIES, paintPet, petPixels } from './pets.js';
+import { PETS, RARITIES, SECRET, isSecret, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
 import { sparkle } from './levelup.js';
 import { setFrame } from './frame.js';
-import { isAway, takeBits, onTrips, BITS_KEY } from './trips.js';
+import { isAway, takeBits, takePets, onTrips, BITS_KEY, PETS_KEY } from './trips.js';
 import { MAX_LEVEL, TIERS, PERKS, SELL, BUY, upgradeCost, levelOf, reachedOf, petCount, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 1 * 60 * 1000;
@@ -35,6 +35,7 @@ const REST = [5000, 14000];  // ms the buddy rests between wanders
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const byId = Object.fromEntries(PETS.map((p) => [p.id, p]));
+const REEL = PETS.filter((p) => !isSecret(p));   // the roll reel never gives the secret away
 const rand = (a, b) => a + Math.random() * (b - a);
 
 function load() {
@@ -126,7 +127,7 @@ export function initBuddy({ toggle }) {
       render();
       hop();
     });
-    return { pet, b, c };
+    return { pet, b, c, li };
   });
 
   // ---- the buddy itself
@@ -189,14 +190,17 @@ export function initBuddy({ toggle }) {
     pet.hidden = !on || !state.active || away;
     dock.classList.toggle('is-folded', state.folded);
     fold.setAttribute('aria-expanded', String(!state.folded));
-    const n = PETS.filter((p) => state.owned[p.id]).length;
-    owned.textContent = `${n}/${PETS.length}`;
-    owned.title = `${n} of ${PETS.length} kinds found`;
+    // the secret one only counts once you have it
+    const kinds = PETS.filter((p) => !isSecret(p) || state.owned[p.id]);
+    const n = kinds.filter((p) => state.owned[p.id]).length;
+    owned.textContent = `${n}/${kinds.length}`;
+    owned.title = `${n} of ${kinds.length} kinds found`;
     const total = petCount(state);
     countEl.textContent = `${total} pet${total === 1 ? '' : 's'}`;
     countEl.title = `you have ${total} pet${total === 1 ? '' : 's'} in all, spares included`;
-    for (const { pet: p, b, c } of cells) {
+    for (const { pet: p, b, c, li } of cells) {
       const have = state.owned[p.id] || 0;
+      li.hidden = isSecret(p) && !have;
       paintPet(c, p, have ? null : shade);
       b.disabled = !have;
       b.classList.toggle('is-active', state.active === p.id);
@@ -442,19 +446,30 @@ export function initBuddy({ toggle }) {
     if (away && !isAway(state.active)) render();
   }, 1000);
 
-  // bits that finds on expeditions were traded for (js/trips.js)
+  // bits that finds on expeditions were traded for, and pets that came
+  // back with a buddy (js/trips.js)
   function collectBits() {
-    const n = takeBits();
-    if (!n) return;
+    const n = takeBits(), pets = takePets();
+    let got = false;
+    for (const [id, k] of Object.entries(pets)) {
+      if (!byId[id] || !(k > 0)) continue;
+      const first = !state.owned[id];
+      state.owned[id] = (state.owned[id] || 0) + k;
+      if (first) document.dispatchEvent(new CustomEvent('buddy:new', { detail: byId[id] }));
+      got = true;
+    }
+    if (!n && !got) return;
     state.bits += n;
     changed();
     render();
   }
-  addEventListener('storage', (e) => { if (e.key === BITS_KEY && e.newValue) collectBits(); });
+  addEventListener('storage', (e) => { if ((e.key === BITS_KEY || e.key === PETS_KEY) && e.newValue) collectBits(); });
   onTrips(() => render());
 
   // ---- rolling
   function pick(kind) {
+    // the secret rainbow dragon: a small chance on a special roll only
+    if (kind === 'special' && Math.random() < SECRET.special) return byId[SECRET.id];
     const weights = RARITIES.map((r) => r[kind]);
     let x = Math.random() * weights.reduce((a, b) => a + b, 0), tier = RARITIES[0].id;
     for (let i = 0; i < RARITIES.length; i++) { x -= weights[i]; if (x < 0) { tier = RARITIES[i].id; break; } }
@@ -504,7 +519,7 @@ export function initBuddy({ toggle }) {
       const p = (now - t0) / SPIN_TIME;
       if (p >= 1) { land(); return; }
       if (now >= next) {
-        paintPet(reel, PETS[(Math.random() * PETS.length) | 0]);
+        paintPet(reel, REEL[(Math.random() * REEL.length) | 0]);
         next = now + 40 + 260 * p * p;
       }
       requestAnimationFrame(spin);
