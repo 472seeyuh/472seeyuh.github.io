@@ -23,6 +23,7 @@ import { whenWaveReaches } from './theme.js';
 import { sparkle } from './levelup.js';
 import { setFrame } from './frame.js';
 import { isAway, takeBits, takePets, onTrips, BITS_KEY, PETS_KEY } from './trips.js';
+import { PITY, PITY_MAX } from './progress.js';
 import { MAX_LEVEL, TIERS, PERKS, SELL, BUY, upgradeCost, levelOf, reachedOf, petCount, perksAt, nameOf, cleanName, MAX_NAME } from './progress.js';
 
 const FREE_EVERY = 1 * 60 * 1000;
@@ -42,7 +43,7 @@ function load() {
   try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return defaults(); }
 }
 function defaults() {
-  return { on: true, folded: innerWidth < 600, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, levels: {}, picked: {}, names: {} };
+  return { on: true, folded: innerWidth < 600, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, pity: 0, levels: {}, picked: {}, names: {} };
 }
 
 export function initBuddy({ toggle }) {
@@ -88,6 +89,9 @@ export function initBuddy({ toggle }) {
         <button class="bd-roll" type="button" data-kind="free"><span>roll</span><span class="bd-time"></span></button>
         <button class="bd-roll" type="button" data-kind="special"><span>special</span><span class="bd-time"></span></button>
       </div>
+      <div class="bd-pity" title="a buddy you already have adds pity points, more for rarer ones; at ${PITY_MAX} your next roll is epic or better">
+        <span>pity</span><span class="bd-pity-bar" aria-hidden="true"><i></i></span><span class="bd-pity-n"></span>
+      </div>
       <p class="bd-buy">buy with bits:
         <button type="button" data-buy="free" aria-label="Buy a roll for ${BUY.free} bits">roll ${BUY.free}</button>
         <button type="button" data-buy="special" aria-label="Buy a special roll for ${BUY.special} bits">special ${BUY.special}</button>
@@ -98,6 +102,7 @@ export function initBuddy({ toggle }) {
         <caption>odds per roll</caption>
         <thead><tr><th scope="col">rarity</th><th scope="col">roll</th><th scope="col">special</th></tr></thead>
         <tbody></tbody>
+        <tfoot><tr><td colspan="3">repeats add pity: common ${PITY.common}, uncommon ${PITY.uncommon}, rare ${PITY.rare}, epic ${PITY.epic}, legendary ${PITY.legendary}. at ${PITY_MAX}, your next roll is epic or better.</td></tr></tfoot>
       </table>
       <p class="bd-odds"><a class="bd-trips" href="expeditions.html">send buddies on expeditions →</a></p>
       <ul class="bd-grid"></ul>
@@ -267,6 +272,7 @@ export function initBuddy({ toggle }) {
       if (!result.dataset.fresh) showResult(byId[state.active], away ? 'away on an expedition' : null);
     }
     bitsEl.textContent = `${state.bits} bits`;
+    renderPity();
     renderCare();
     tickTimers();
     running ? null : start();
@@ -494,11 +500,22 @@ export function initBuddy({ toggle }) {
   addEventListener('storage', (e) => { if ((e.key === BITS_KEY || e.key === PETS_KEY) && e.newValue) collectBits(); });
   onTrips(() => render());
 
+  // ---- pity: points from repeats, and a sure epic-or-better roll at PITY_MAX
+  const pityEl = $('.bd-pity'), pityBar = $('.bd-pity-bar i'), pityN = $('.bd-pity-n');
+  const pityOf = () => Math.max(0, Math.min(PITY_MAX, Math.floor(Number(state.pity) || 0)));
+  function renderPity() {
+    const p = pityOf(), full = p >= PITY_MAX;
+    pityBar.style.transform = `scaleX(${p / PITY_MAX})`;
+    pityN.textContent = full ? `${p}/${PITY_MAX} · next roll epic+` : `${p}/${PITY_MAX}`;
+    pityEl.classList.toggle('is-full', full);
+  }
+
   // ---- rolling
-  function pick(kind) {
+  // sure: a pity roll, which can only land on epic or better
+  function pick(kind, sure) {
     // the secret rainbow dragon: a small chance on a special roll only
     if (kind === 'special' && Math.random() < SECRET.special) return byId[SECRET.id];
-    const weights = RARITIES.map((r) => r[kind]);
+    const weights = RARITIES.map((r) => (sure && (r.id === 'common' || r.id === 'uncommon' || r.id === 'rare') ? 0 : r[kind]));
     let x = Math.random() * weights.reduce((a, b) => a + b, 0), tier = RARITIES[0].id;
     for (let i = 0; i < RARITIES.length; i++) { x -= weights[i]; if (x < 0) { tier = RARITIES[i].id; break; } }
     const pool = PETS.filter((p) => p.rarity === tier);
@@ -517,7 +534,10 @@ export function initBuddy({ toggle }) {
       if (left(kind) > 0) return;
       if (kind === 'free') state.lastFree = Date.now(); else state.lastSpecial = Date.now();
     }
-    const won = pick(kind);
+    // a full pity counter makes this roll epic or better, and starts again
+    const sure = pityOf() >= PITY_MAX;
+    const won = pick(kind, sure);
+    if (sure) state.pity = 0;
     save();
     spinning = true;
     tickTimers();
@@ -529,12 +549,16 @@ export function initBuddy({ toggle }) {
       spinning = false;
       const count = (state.owned[won.id] || 0) + 1;
       state.owned[won.id] = count;
+      // a repeat adds pity points
+      const pts = count > 1 ? Math.min(PITY[won.rarity] || 0, PITY_MAX - pityOf()) : 0;
+      if (count > 1) state.pity = Math.min(PITY_MAX, pityOf() + (PITY[won.rarity] || 0));
       state.active = won.id;
       save();
       if (count === 1) document.dispatchEvent(new CustomEvent('buddy:new', { detail: won }));
       changed();
       paintPet(reel, won);
-      showResult(won, count === 1 ? 'new' : `×${count} · sells for ${SELL[won.rarity]} bits`);
+      const tag = count === 1 ? 'new' : `×${count} · sells for ${SELL[won.rarity]} bits${pts ? ` · +${pts} pity` : ''}`;
+      showResult(won, sure ? (count === 1 ? 'new' : `pity · ${tag}`) : tag);
       stage.classList.add(`hit-${won.rarity}`);
       render();
       if (!pet.hidden) hop();

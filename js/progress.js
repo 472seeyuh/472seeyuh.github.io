@@ -13,7 +13,13 @@ export const MAX_LEVEL = 5;
 export const SELL = { common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200, secret: 500 };
 
 // what a roll costs in bits, any time, on top of the free ones
-export const BUY = { free: 15, special: 30 };
+export const BUY = { free: 20, special: 50 };
+
+// Pity: rolling a buddy you already have adds pity points, more for rarer
+// ones. At PITY_MAX the next roll (either kind) is sure to be epic or
+// better, and the counter starts again from 0.
+export const PITY = { common: 5, uncommon: 10, rare: 20, epic: 30, legendary: 50, secret: 50 };
+export const PITY_MAX = 100;
 
 // bits to go from level 1 to 2, 2 to 3, 3 to 4 and 4 to 5: the first is
 // one common pet's worth, 160 in all

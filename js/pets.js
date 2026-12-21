@@ -14,9 +14,9 @@ export const RARITIES = [
   // res: pixels across; free / special: odds on a normal / special roll (%)
   { id: 'common', res: 16, free: 55, special: 20 },
   { id: 'uncommon', res: 20, free: 27, special: 30 },
-  { id: 'rare', res: 24, free: 12, special: 28 },
-  { id: 'epic', res: 28, free: 5, special: 16 },
-  { id: 'legendary', res: 32, free: 1, special: 6 },
+  { id: 'rare', res: 24, free: 12, special: 30 },
+  { id: 'epic', res: 28, free: 5, special: 15 },
+  { id: 'legendary', res: 32, free: 1, special: 5 },
   // the secret 21st buddy: never in the normal odds (see SECRET below)
   { id: 'secret', res: 36, free: 0, special: 0 },
 ];

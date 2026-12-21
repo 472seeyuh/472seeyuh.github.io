@@ -784,3 +784,12 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 .bd-oddsbox th:not(:first-child), .bd-oddsbox td { text-align: right; }
 .bd-oddsbox th:first-child { text-align: left; }
 .bd-oddsbox tbody th { color: var(--r); }
+
+/* pity points (js/buddy.js): a thin bar that fills with repeats */
+.bd-pity { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--dim); }
+.bd-pity-bar { position: relative; flex: 1; height: 1px; background: var(--line-strong); }
+.bd-pity-bar i { position: absolute; inset: -1px 0; background: var(--fg); transform-origin: left; transform: scaleX(0); transition: transform 0.4s var(--ease); }
+.bd-pity-n { font-variant-numeric: tabular-nums; }
+.bd-pity.is-full { color: var(--accent); }
+.bd-pity.is-full .bd-pity-bar i { background: var(--accent); }
+.bd-oddsbox tfoot td { text-align: left; color: var(--dim); padding-top: 6px; line-height: 1.5; }
