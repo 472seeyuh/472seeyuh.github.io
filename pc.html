@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&family=Martian+Mono:wdth,wght@75..112.5,300..600&display=swap">
-  <link rel="stylesheet" href="style.css?v=97c71606">
+  <link rel="stylesheet" href="style.css?v=33737045">
   <script>
     // Runs before paint: the theme, a buddy tint and the cosmetics, as on the home page.
     (function () {
@@ -33,8 +33,8 @@
       d.classList.add('js');
     })();
   </script>
-  <script type="importmap" data-stamp>{"imports":{"./js/buddy.js":"./js/buddy.js?v=97c71606","./js/cars.js":"./js/cars.js?v=97c71606","./js/cars.worker.js":"./js/cars.worker.js?v=97c71606","./js/cats.js":"./js/cats.js?v=97c71606","./js/colors.js":"./js/colors.js?v=97c71606","./js/expeditions.js":"./js/expeditions.js?v=97c71606","./js/frame.js":"./js/frame.js?v=97c71606","./js/levelup.js":"./js/levelup.js?v=97c71606","./js/main.js":"./js/main.js?v=97c71606","./js/menu.js":"./js/menu.js?v=97c71606","./js/particles.js":"./js/particles.js?v=97c71606","./js/pc.js":"./js/pc.js?v=97c71606","./js/pendulum.js":"./js/pendulum.js?v=97c71606","./js/perks.js":"./js/perks.js?v=97c71606","./js/pets.js":"./js/pets.js?v=97c71606","./js/picker.js":"./js/picker.js?v=97c71606","./js/progress.js":"./js/progress.js?v=97c71606","./js/ring.js":"./js/ring.js?v=97c71606","./js/sky.js":"./js/sky.js?v=97c71606","./js/slider.js":"./js/slider.js?v=97c71606","./js/swarm.js":"./js/swarm.js?v=97c71606","./js/theme.js":"./js/theme.js?v=97c71606","./js/tint.js":"./js/tint.js?v=97c71606","./js/trips.js":"./js/trips.js?v=97c71606"}}</script>
-  <script type="module" src="js/pc.js?v=97c71606" onerror="var t=+sessionStorage.retried||0;if(Date.now()-t>2e4){sessionStorage.retried=Date.now();location.reload()}"></script>
+  <script type="importmap" data-stamp>{"imports":{"./js/buddy.js":"./js/buddy.js?v=33737045","./js/cars.js":"./js/cars.js?v=33737045","./js/cars.worker.js":"./js/cars.worker.js?v=33737045","./js/cats.js":"./js/cats.js?v=33737045","./js/colors.js":"./js/colors.js?v=33737045","./js/expeditions.js":"./js/expeditions.js?v=33737045","./js/frame.js":"./js/frame.js?v=33737045","./js/levelup.js":"./js/levelup.js?v=33737045","./js/main.js":"./js/main.js?v=33737045","./js/menu.js":"./js/menu.js?v=33737045","./js/particles.js":"./js/particles.js?v=33737045","./js/pc.js":"./js/pc.js?v=33737045","./js/pendulum.js":"./js/pendulum.js?v=33737045","./js/perks.js":"./js/perks.js?v=33737045","./js/pets.js":"./js/pets.js?v=33737045","./js/picker.js":"./js/picker.js?v=33737045","./js/progress.js":"./js/progress.js?v=33737045","./js/ring.js":"./js/ring.js?v=33737045","./js/sky.js":"./js/sky.js?v=33737045","./js/slider.js":"./js/slider.js?v=33737045","./js/swarm.js":"./js/swarm.js?v=33737045","./js/theme.js":"./js/theme.js?v=33737045","./js/tint.js":"./js/tint.js?v=33737045","./js/trips.js":"./js/trips.js?v=33737045"}}</script>
+  <script type="module" src="js/pc.js?v=33737045" onerror="var t=+sessionStorage.retried||0;if(Date.now()-t>2e4){sessionStorage.retried=Date.now();location.reload()}"></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -55,14 +55,15 @@
   </header>
 
   <main id="main">
-    <!-- EDIT: photos. Put the file in photos/ and add an <li> here. Each is shown
-         once, cropped to fill the ring: data-focus says which height to keep
-         (0 top, 100 bottom). Wide photos of 3000 px or more look sharpest. -->
+    <!-- EDIT: photos. Put the file in photos/ and add an <li> here. They are spaced
+         evenly round the ring, which gets less tall as you add more. A tenth of
+         each one's height is trimmed: data-focus="0" keeps the top, 100 the
+         bottom, and 50 (if you leave it out) trims both. -->
     <div class="pc-ring" role="group" aria-label="Photos of the PC. Left and right arrows turn it, space pauses it." tabindex="0">
       <canvas class="pc-canvas" aria-hidden="true"></canvas>
       <ul class="pc-photos">
-        <li><img src="photos/cpu.jpg" width="1125" height="2000" data-focus="42.5" alt="The Ryzen 7 9800X3D in its socket on the white X870E AORUS PRO ICE motherboard"></li>
-        <li><img src="photos/parts.jpg" width="1125" height="2000" data-focus="28" alt="The white case open on a wood floor mid-build, with the cooler, fans and glass panel around it"></li>
+        <li><img src="photos/cpu.jpg" width="1125" height="2000" alt="The Ryzen 7 9800X3D in its socket on the white X870E AORUS PRO ICE motherboard"></li>
+        <li><img src="photos/parts.jpg" width="1125" height="2000" data-focus="0" alt="The white case open on a wood floor mid-build, with the cooler, fans and glass panel around it"></li>
       </ul>
     </div>
 
