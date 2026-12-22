@@ -232,6 +232,10 @@ html:not(.js) .tint-toggle { display: none; }
 .project:not(.is-static):hover .p-name { transform: translateX(10px); }
 .p-desc { color: var(--dim); }
 .p-arrow { transition: transform 0.4s var(--ease), color 0.2s; }
+/* a project with several repositories: its links sit under the description */
+.p-links { grid-column: 3 / -1; display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: -8px; }
+.p-links a { color: var(--dim); text-decoration: none; transition: color 0.2s; }
+.p-links a:hover, .p-links a:focus-visible { color: var(--accent); }
 .project:hover .p-arrow { transform: translate(4px, -4px); color: var(--accent); }
 
 /* ---------- Interjection: box of cats ---------- */
@@ -626,7 +630,8 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
   .section-head, .about { grid-template-columns: 1fr; }
   .section-note, .about-lead, .facts { grid-column: 1; }
   .project { grid-template-columns: 36px minmax(0, 1fr) 20px; row-gap: 6px; }
-  .p-desc, .p-meta { grid-column: 2; }
+  .p-desc, .p-meta, .p-links { grid-column: 2; }
+  .p-links { margin-top: 6px; }
   .p-arrow { grid-row: 1; grid-column: 3; }
   .facts { grid-template-columns: 1fr 1fr; }
 }
@@ -635,6 +640,8 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
   .hud > div:not(.hud-pick) { display: none; }
   .catbox-meta > span:first-child { display: none; }
   /* room for every tool in the bar: drop the words a symbol already says */
+  .bar { column-gap: 12px; }
+  .bar-name { white-space: nowrap; }
   .bar-tools { gap: 10px; }
   .tint-name, .theme-label { display: none; }
 }
