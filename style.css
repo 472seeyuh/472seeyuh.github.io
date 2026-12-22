@@ -163,6 +163,38 @@ html:not(.js) .tint-toggle { display: none; }
 .meter { position: relative; width: 56px; height: 1px; background: var(--line-strong); }
 .meter i { position: absolute; inset: -1px 0; background: var(--accent); transform-origin: left; transform: scaleX(0); }
 .hero.no-webgl .hud { display: none; }
+/* the shape's name opens a checklist of which shapes come up (js/picker.js) */
+.hud-pick { position: relative; align-items: center; }
+.shape-toggle, .shape-menu button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.shape-toggle { pointer-events: auto; text-align: right; }
+.shape-toggle::after { content: " +"; color: var(--dim); }
+.shape-toggle[aria-expanded="true"]::after { content: " −"; }
+.shape-toggle:hover::after, .shape-toggle[aria-expanded="true"]::after { color: var(--fg); }
+.hud .shape-menu {
+  /* laid over the page, so nothing moves when it opens */
+  display: block; position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); margin: 0; padding: 8px 10px;
+  pointer-events: auto;
+  background: var(--bg); border: 1px solid var(--line-strong);
+  font-size: 10.5px;
+}
+.hud .shape-menu[hidden] { display: none; }
+.sm-head { display: flex; gap: 14px; margin: 0; padding-bottom: 7px; border-bottom: 1px solid var(--line); color: var(--dim); }
+.sm-count { flex: 1; }
+.shape-menu .sm-head button { color: var(--fg); }
+.shape-menu .sm-head button:hover { color: var(--accent); }
+.shape-menu .sm-head button:disabled { color: var(--dim); opacity: 0.6; cursor: default; }
+.sm-list { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; margin: 5px 0 0; padding: 0; list-style: none; }
+.sm-list label { display: flex; align-items: center; gap: 7px; padding: 4px 0; color: var(--dim); cursor: pointer; }
+.sm-list label:has(:checked), .sm-list label:hover { color: var(--fg); }
+.sm-list label:has(:disabled) { cursor: default; }
+.sm-list span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sm-list input {
+  appearance: none; flex: none; width: 9px; height: 9px; margin: 0;
+  border: 1px solid var(--line-strong); cursor: inherit;
+}
+.sm-list input:checked { background: var(--fg); border-color: var(--fg); }
+.is-up input:checked { background: var(--accent); border-color: var(--accent); }
+@media (pointer: coarse) { .sm-list label { padding: 8px 0; } .shape-toggle { padding: 6px 0; } }
 
 /* ---------- Sections ---------- */
 .section { padding: clamp(100px, 15vw, 200px) var(--pad); border-top: 1px solid var(--line); }
@@ -583,7 +615,8 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
   .bar { grid-template-columns: 1fr auto; }
   .bar-nav { display: none; }
   .hero-copy { max-width: none; right: var(--pad); }
-  .hud { top: calc(var(--bar-h) + 28px); bottom: auto; left: var(--pad); right: auto; width: min(250px, calc(100% - 2 * var(--pad))); }
+  .hud { top: calc(var(--bar-h) + 28px); bottom: auto; left: var(--pad); right: auto; width: min(280px, calc(100% - 2 * var(--pad))); }
+  .hud .shape-menu { bottom: auto; top: calc(100% + 8px); z-index: 1; }
   .section-head, .about { grid-template-columns: 1fr; }
   .section-note, .about-lead, .facts { grid-column: 1; }
   .project { grid-template-columns: 36px minmax(0, 1fr) 20px; row-gap: 6px; }
@@ -592,7 +625,8 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
   .facts { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 520px) {
-  .hud { display: none; }
+  /* a phone only has room for the shape and its picker */
+  .hud > div:not(.hud-pick) { display: none; }
   .catbox-meta > span:first-child { display: none; }
   /* room for every tool in the bar: drop the words a symbol already says */
   .bar-tools { gap: 10px; }

@@ -6,7 +6,8 @@
 // the next state into another, so the CPU never touches the particles.
 // Each particle is pulled back to its "home" point on the current shape.
 // The cursor is a ray into the scene: particles near it are blasted away and
-// "heated", which weakens their pull home for a few seconds.
+// "heated", which weakens their pull home for a few seconds. It acts along the
+// whole path it took since the last frame, so a fast swipe leaves no gaps.
 //
 // Integrity is the share of particles that are at home right now, measured
 // from a sample of their real positions. When it dips below BREAK_BELOW the
@@ -29,6 +30,9 @@ const SAMPLE_EVERY = 0.08;   // seconds between measurements
 const FRONT = -1.5;          // the angle a car settles to as it forms
 const FOV = (38 * Math.PI) / 180;
 const CAM_Z = 4.4;
+const PATH = 8;              // points of the cursor's path used per frame
+const CLEAR = 40;            // how fast the space around the cursor empties (per second)
+const KEY = 'shapes';        // where the shapes left out of the cycle are saved
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rand = Math.random;
@@ -41,10 +45,11 @@ layout(location = 1) in vec4 aVel;   // xyz velocity, w heat
 layout(location = 2) in vec3 aHome;
 uniform float uDt;
 uniform float uTime;
-uniform vec3 uRayO;
-uniform vec3 uRayD;
+uniform vec3 uFrom;                  // the camera
+uniform vec3 uLook;                  // straight ahead
+uniform vec3 uPath[${PATH}];         // where the cursor pointed since the last frame, at depth 1
+uniform int uPoints;                 // how many of those are set
 uniform vec3 uMouseVel;
-uniform float uActive;
 uniform float uRadius;
 uniform float uBurst;
 out vec3 vPos;
@@ -64,13 +69,20 @@ void main() {
   vec3 v = aVel.xyz;
   float heat = aVel.w;
 
-  // distance from the cursor ray
-  vec3 c = uRayO + uRayD * dot(p - uRayO, uRayD);
-  vec3 d = p - c;
+  // distance from the nearest part of the cursor's path, at this particle's depth
+  vec3 e = p - uFrom;
+  float z = dot(e, uLook);
+  vec3 d = e - uPath[0] * z;
+  for (int i = 1; i < uPoints; i++) {
+    vec3 a = uPath[i - 1] * z, ab = uPath[i] * z - a, g = e - a;
+    g -= ab * clamp(dot(g, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
+    if (dot(g, g) < dot(d, d)) d = g;
+  }
   float dist = length(d);
-  float hit = uActive * (1.0 - smoothstep(uRadius * 0.25, uRadius, dist));
+  float hit = uPoints > 0 ? 1.0 - smoothstep(uRadius * 0.25, uRadius, dist) : 0.0;
   if (hit > 0.0) {
     vec3 n = d / max(dist, 1e-4);
+    p += n * (uRadius - dist) * hit * (1.0 - exp(-${CLEAR}.0 * uDt));   // out of the way at once
     v += (n * 2.4 + rnd3(id) * 1.6 + uMouseVel * 0.6) * hit * 16.0 * uDt;
     heat = min(1.0, heat + hit * 12.0 * uDt);
   }
@@ -434,8 +446,17 @@ export function initParticles({ canvas, section, hud }) {
 
   const pos = [buffer(gl, start, gl.DYNAMIC_COPY), buffer(gl, start, gl.DYNAMIC_COPY)];
   const vel = [buffer(gl, vel0, gl.DYNAMIC_COPY), buffer(gl, vel0, gl.DYNAMIC_COPY)];
-  let shape = 0;
-  let homeData = SHAPES[0].make(N);  // kept to compare the sampled positions with
+  // ---- the cycle: every shape except the ones switched off in the picker
+  // (js/picker.js). It's the ones left out that are saved, so new shapes start in.
+  let shown = SHAPES[0];
+  const idOf = (s) => (s === STATUE ? 'statue' : s.car || s.name);
+  let skip = new Set();
+  try { skip = new Set(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch {}
+  // never empty: with every shape switched off, the first stands in
+  const cycle = () => { const on = SHAPES.filter((s) => !skip.has(idOf(s))); return on.length ? on : [SHAPES[0]]; };
+  const after = (s) => { const on = cycle(), at = SHAPES.indexOf(s); return on.find((c) => SHAPES.indexOf(c) > at) || on[0]; };
+
+  let homeData = shown.make(N);  // kept to compare the sampled positions with
   const homes = buffer(gl, homeData, gl.STATIC_DRAW);
 
   const updVao = [0, 1].map((i) => vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4], [homes, 2, 3]]));
@@ -511,7 +532,8 @@ export function initParticles({ canvas, section, hud }) {
   }
 
   // ---- the next shape is prepared while idle, so breaking one doesn't stutter
-  let nextHomes = null;
+  let next = null, nextHomes = null;
+  let hurry = false;     // the shape on screen was switched off: leave as soon as the next is ready
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
   const build = (s) => (s.car ? cars[s.car] : s.make)(N);
   // cars take a moment, so a worker builds them; without one, they're built here
@@ -519,26 +541,44 @@ export function initParticles({ canvas, section, hud }) {
   try {
     worker = new Worker(new URL('./cars.worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data: { id, homes: made, look } }) => {
-      if (id !== job) return;          // another shape was asked for since
       made.look = look;
-      nextHomes = made;
+      ready(id, made);
     };
-    worker.onerror = () => { worker = null; if (!nextHomes) prepNext(); };
+    worker.onerror = () => { worker = null; if (!nextHomes) prepare(next, true); };
   } catch { worker = null; }
-  function prepNext() {
+  function prepare(s, again = false) {
+    if (s === next && !again) return;  // made already, or on its way
+    next = s; nextHomes = null;
     const id = ++job;
     idle(() => {
       if (id !== job) return;
-      const next = SHAPES[(shape + 1) % SHAPES.length];
-      if (next.car && worker) worker.postMessage({ id, car: next.car, N });
-      else nextHomes = build(next);
+      if (s.car && worker) worker.postMessage({ id, car: s.car, N });
+      else ready(id, build(s));
     });
   }
-  prepNext();
+  function ready(id, made) {
+    if (id !== job) return;            // another shape was asked for since
+    nextHomes = made;
+    if (hurry) morph();
+  }
 
   // ---- HUD
   const pad2 = (n) => String(n).padStart(2, '0');
-  const setShapeLabel = () => { hud.shape.textContent = `${pad2(shape + 1)}/${pad2(SHAPES.length)} ${SHAPES[shape].name}`; };
+  // the shape on screen, or the one about to replace it
+  const current = () => (cycle().includes(shown) ? shown : after(shown));
+  let onList = () => {};   // the picker's redraw
+  const setShapeLabel = () => {
+    const on = cycle(), s = current();
+    hud.shape.textContent = `${pad2(on.indexOf(s) + 1)}/${pad2(on.length)} ${s.name}`;
+    onList();
+  };
+  // the cycle changed: line up the right next shape, and leave this one if it's out
+  function refresh() {
+    hurry = !cycle().includes(shown);
+    setShapeLabel();
+    prepare(after(shown), next === STATUE);
+    if (hurry && nextHomes) morph();
+  }
   hud.count.textContent = live.toLocaleString('en-US');
   // add or drop the statue shape as the find is switched on and off
   function syncStatue() {
@@ -550,11 +590,8 @@ export function initParticles({ canvas, section, hud }) {
       if (at < 0) SHAPES.push(STATUE);
     } else if (at >= 0) {
       SHAPES.splice(at, 1);
-      if (shape >= SHAPES.length) shape = SHAPES.length - 1;
     }
-    setShapeLabel();
-    nextHomes = null;
-    prepNext();
+    refresh();
   }
   syncStatue();
   onTrips(syncStatue);
@@ -597,11 +634,17 @@ export function initParticles({ canvas, section, hud }) {
   new ResizeObserver(resize).observe(canvas);
 
   // ---- pointer
-  const pointer = { x: 0, y: 0, inside: false, world: null, wvel: [0, 0, 0] };
+  // path: every point since the last frame, starting where that one left off
+  const pointer = { x: 0, y: 0, inside: false, path: [], world: null, wvel: [0, 0, 0] };
   section.addEventListener('pointermove', (e) => {
-    // the slider in the hud isn't part of the scene
-    if (e.target.closest?.('.knob')) { pointer.inside = false; pointer.world = null; return; }
+    // the slider and the picker in the hud aren't part of the scene
+    if (e.target.closest?.('.knob, .shape-toggle, .shape-menu')) { pointer.inside = false; pointer.world = null; return; }
     const r = canvas.getBoundingClientRect();
+    if (!pointer.inside) pointer.path = [];
+    // the browser bundles moves between frames into one event: unpack them
+    const moves = e.getCoalescedEvents?.() || [];
+    for (const m of moves.length ? moves : [e]) pointer.path.push([m.clientX - r.left, m.clientY - r.top]);
+    if (pointer.path.length > 400) pointer.path.splice(1, 200);
     pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.inside = true;
   });
   section.addEventListener('pointerleave', () => { pointer.inside = false; pointer.world = null; });
@@ -611,22 +654,23 @@ export function initParticles({ canvas, section, hud }) {
   let armed = false, burst = 0, time = 0, ay = 0.4, swing = 0, turntable = 0, last = performance.now(), running = false, raf = 0;
 
   function morph() {
-    if (!nextHomes) nextHomes = build(SHAPES[(shape + 1) % SHAPES.length]);
+    if (!nextHomes) nextHomes = build(next);
     gl.bindBuffer(gl.ARRAY_BUFFER, homes);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes);
     gl.bindBuffer(gl.ARRAY_BUFFER, looks);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes.look || plain);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     homeData = nextHomes;
-    nextHomes = null;
     dropSample();
-    shape = (shape + 1) % SHAPES.length;
+    shown = next;
+    next = nextHomes = null;
+    hurry = false;
     setShapeLabel();
     // a car swings round as it forms, to show its front corner first
-    if (SHAPES[shape].car) swing = Math.atan2(Math.sin(FRONT - ay), Math.cos(FRONT - ay));
+    if (shown.car) swing = Math.atan2(Math.sin(FRONT - ay), Math.cos(FRONT - ay));
     armed = false;
     burst = 2.2;
-    prepNext();
+    prepare(after(shown));
   }
 
   function frame(now) {
@@ -638,7 +682,7 @@ export function initParticles({ canvas, section, hud }) {
     const turn = reduced ? swing : swing * (1 - Math.exp(-1.6 * dt));
     ay += turn; swing -= turn;
     const ax = 0.38 + Math.sin(time * 0.13) * 0.12;
-    turntable += ((SHAPES[shape].car ? 1 : 0) - turntable) * (1 - Math.exp(-2.5 * dt));
+    turntable += ((shown.car ? 1 : 0) - turntable) * (1 - Math.exp(-2.5 * dt));
     const R = rotation(ay, ax * (1 - turntable), ax * turntable);
 
     // model matrix (column-major) = translate(offset) * rotate * scale
@@ -648,13 +692,19 @@ export function initParticles({ canvas, section, hud }) {
     const V = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -CAM_Z, 1]);
     const mvp = mul(proj, mul(V, M));
 
-    // cursor ray, moved into the model's own space
-    let active = 0, rayO = [0, 0, 100], rayD = [0, 0, -1], mvel = [0, 0, 0];
+    // the cursor's path, moved into the model's own space
+    const th = Math.tan(FOV / 2);
+    const aim = ([x, y]) => [((x / W) * 2 - 1) * th * (W / H), (1 - (y / H) * 2) * th, -1];
+    const from = rtv(R, [-offset[0], -offset[1], CAM_Z - offset[2]]).map((c) => c / scale);
+    const { path } = pointer, points = Math.min(PATH, path.length);
+    const rays = new Float32Array(PATH * 3);
+    for (let i = 0; i < points; i++) {
+      rays.set(rtv(R, aim(path[points < 2 ? 0 : Math.round((i * (path.length - 1)) / (points - 1))])), i * 3);
+    }
+    pointer.path = pointer.inside ? path.slice(-1) : [];
+    let mvel = [0, 0, 0];
     if (pointer.inside) {
-      const nx = (pointer.x / W) * 2 - 1, ny = 1 - (pointer.y / H) * 2;
-      const th = Math.tan(FOV / 2);
-      let dw = [nx * th * (W / H), ny * th, -1];
-      const dl = Math.hypot(...dw); dw = dw.map((c) => c / dl);
+      const dw = aim([pointer.x, pointer.y]);
       const ow = [0, 0, CAM_Z];
       // where the ray crosses the shape's plane, for cursor velocity
       const tPlane = (offset[2] - ow[2]) / dw[2];
@@ -666,10 +716,7 @@ export function initParticles({ canvas, section, hud }) {
         pointer.wvel = v;
       }
       pointer.world = hitW;
-      rayO = rtv(R, [ow[0] - offset[0], ow[1] - offset[1], ow[2] - offset[2]]).map((c) => c / scale);
-      rayD = rtv(R, dw);
       mvel = rtv(R, pointer.wvel).map((c) => c / scale);
-      active = 1;
     }
 
     const inPlace = readSample();
@@ -689,10 +736,11 @@ export function initParticles({ canvas, section, hud }) {
     gl.useProgram(upd.p);
     gl.uniform1f(upd.u.uDt, dt);
     gl.uniform1f(upd.u.uTime, time);
-    gl.uniform3fv(upd.u.uRayO, rayO);
-    gl.uniform3fv(upd.u.uRayD, rayD);
+    gl.uniform3fv(upd.u.uFrom, from);
+    gl.uniform3fv(upd.u.uLook, rtv(R, [0, 0, -1]));
+    gl.uniform3fv(upd.u['uPath[0]'], rays);
+    gl.uniform1i(upd.u.uPoints, points);
     gl.uniform3fv(upd.u.uMouseVel, mvel);
-    gl.uniform1f(upd.u.uActive, active);
     gl.uniform1f(upd.u.uRadius, 0.24 / scale);
     gl.uniform1f(upd.u.uBurst, burst);
     burst = 0;
@@ -710,13 +758,13 @@ export function initParticles({ canvas, section, hud }) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
-    const { painted } = SHAPES[shape];
+    const { painted } = shown;
     if (theme.additive && !painted) gl.blendFunc(gl.ONE, gl.ONE);
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(ren.p);
     gl.uniformMatrix4fv(ren.u.uMVP, false, mvp);
     gl.uniform1f(ren.u.uSize, 1.3 * dpr);
-    gl.uniform3fv(ren.u.uEye, rtv(R, [-offset[0], -offset[1], CAM_Z - offset[2]]).map((c) => c / scale));
+    gl.uniform3fv(ren.u.uEye, from);
     gl.uniform3fv(ren.u.uColor, theme.color);
     gl.uniform3fv(ren.u.uHot, [1, 0.3, 0.1]);
     gl.uniform1f(ren.u.uAlpha, Math.min(1, (painted ? 0.5 : theme.alpha) * density * countGain));
@@ -736,6 +784,17 @@ export function initParticles({ canvas, section, hud }) {
   // Particles past `live` keep whatever state they had, so new ones fly in
   // from where they were last (at first, the dust cloud) and assemble.
   return {
+    // for the picker: every shape, whether it's in the cycle, and which is on screen
+    shapes: () => { const on = cycle(), up = current(); return SHAPES.map((s) => ({ id: idOf(s), name: s.name, on: on.includes(s), up: s === up })); },
+    onShapes(fn) { onList = fn; },
+    pickShapes(ids) {
+      if (!ids.length) return;
+      const have = SHAPES.map(idOf);
+      // a statue that isn't around right now keeps its setting
+      skip = new Set([...[...skip].filter((id) => !have.includes(id)), ...have.filter((id) => !ids.includes(id))]);
+      try { if (skip.size) localStorage.setItem(KEY, JSON.stringify([...skip])); else localStorage.removeItem(KEY); } catch {}
+      refresh();
+    },
     setCount(n) {
       const was = live;
       live = Math.round(Math.min(MAX_COUNT, Math.max(MIN_COUNT, n)));

@@ -42,6 +42,7 @@ const DRAG = 0.4;          // per second: the liquid slowly calms down
 const MAX_SPEED = 1000;    // px/s
 const GROW = 3.5;          // per second: how fast cats ease to a new size
 const CURSOR_R = 30;
+const PATH = 8;            // straight pieces the cursor's path is taken in, at most
 const SHOVE_RADIUS = 190;
 const AREA_PER_CAT = 4800; // px² of box per cat, for the starting number
 const MAX_FILL = 0.38;     // the cats together cover this share of the box
@@ -272,7 +273,8 @@ export function initCats({ box, countEl, hitsEl }) {
   };
 
   // ---- cursor: a ball moving at the speed of your hand
-  const ptr = { x: 0, y: 0, vx: 0, vy: 0, t: 0, inside: false };
+  // path: every point it passed since the cats last felt it, starting where they did
+  const ptr = { x: 0, y: 0, vx: 0, vy: 0, t: 0, inside: false, path: [] };
   const local = (e) => { const b = box.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   box.addEventListener('pointermove', (e) => {
     const [lx, ly] = local(e), now = performance.now();
@@ -283,6 +285,11 @@ export function initCats({ box, countEl, hitsEl }) {
       const sp = Math.hypot(ptr.vx, ptr.vy);
       if (sp > MAX_SPEED) { ptr.vx *= MAX_SPEED / sp; ptr.vy *= MAX_SPEED / sp; }
     }
+    if (!ptr.inside) ptr.path = [];
+    // the browser bundles moves between frames into one event: unpack them
+    const moves = e.getCoalescedEvents?.() || [];
+    for (const m of moves.length ? moves : [e]) ptr.path.push(local(m));
+    if (ptr.path.length > 400) ptr.path.splice(1, 200);
     ptr.x = lx; ptr.y = ly; ptr.t = now; ptr.inside = true;
   });
   box.addEventListener('pointerleave', () => { ptr.inside = false; ptr.vx = ptr.vy = 0; });
@@ -374,18 +381,31 @@ export function initCats({ box, countEl, hitsEl }) {
     }
   }
 
-  // ---- walls and the cursor
-  function collide(now) {
-    if (now - ptr.t > 40) { ptr.vx *= 0.8; ptr.vy *= 0.8; }   // the hand has stopped
+  // ---- the cursor
+  // It clears the whole path it took, not just where it is now, so a fast swipe
+  // leaves no gaps. The path is taken in up to PATH straight pieces.
+  function sweep(now) {
+    const { path } = ptr;
+    if (!path.length) return;
+    ptr.path = ptr.inside ? path.slice(-1) : [];
     const fast = Math.hypot(ptr.vx, ptr.vy) > 160;
-    for (let k = 0; k < nAct; k++) {
-      const i = act[k], ri = r[i];
-      if (ptr.inside) {
-        const dx = x[i] - ptr.x, dy = y[i] - ptr.y, min = ri + CURSOR_R, d2 = dx * dx + dy * dy;
+    const pieces = Math.max(1, Math.min(PATH, path.length - 1));
+    for (let s = 0; s < pieces; s++) {
+      const [ax, ay] = path[Math.round((s * (path.length - 1)) / pieces)];
+      const [bx, by] = path[Math.round(((s + 1) * (path.length - 1)) / pieces)];
+      const ex = bx - ax, ey = by - ay, e2 = ex * ex + ey * ey;
+      const x0 = Math.min(ax, bx), x1 = Math.max(ax, bx), y0 = Math.min(ay, by), y1 = Math.max(ay, by);
+      for (let k = 0; k < nAct; k++) {
+        const i = act[k], min = r[i] + CURSOR_R;
+        if (x[i] < x0 - min || x[i] > x1 + min || y[i] < y0 - min || y[i] > y1 + min) continue;
+        // the nearest point of this piece
+        const t = e2 > 0 ? clamp(((x[i] - ax) * ex + (y[i] - ay) * ey) / e2, 0, 1) : 0;
+        const px = ax + ex * t, py = ay + ey * t;
+        const dx = x[i] - px, dy = y[i] - py, d2 = dx * dx + dy * dy;
         if (d2 < min * min && d2 > 1e-6) {
           const d = Math.sqrt(d2);
-          x[i] = ptr.x + (dx / d) * min;
-          y[i] = ptr.y + (dy / d) * min;
+          x[i] = px + (dx / d) * min;
+          y[i] = py + (dy / d) * min;
           // Slippery: your hand only pushes. The cat takes on the part of the
           // hand's motion that points at it, and keeps its own sideways motion,
           // so cats slide off the cursor instead of riding along with it.
@@ -395,6 +415,13 @@ export function initCats({ box, countEl, hitsEl }) {
           if (fast) recolor(i, now);
         }
       }
+    }
+  }
+
+  // ---- walls
+  function walls() {
+    for (let k = 0; k < nAct; k++) {
+      const i = act[k], ri = r[i];
       if (x[i] < ri) { x[i] = ri; vx[i] = 0; }
       else if (x[i] > W - ri) { x[i] = W - ri; vx[i] = 0; }
       if (y[i] > H - ri) { y[i] = H - ri; vy[i] = 0; }
@@ -528,7 +555,9 @@ export function initCats({ box, countEl, hitsEl }) {
     // 2. keep cats from overlapping, and inside the box
     sortCats();
     if (nAct > 1) pushApart();
-    collide(now);
+    if (now - ptr.t > 40) { ptr.vx *= 0.8; ptr.vy *= 0.8; }   // the hand has stopped
+    sweep(now);
+    walls();
 
     // 3. the fluid: velocities to the grid, made incompressible, and back
     if (nAct > 1) {
@@ -630,7 +659,10 @@ export function initCats({ box, countEl, hitsEl }) {
     raf = requestAnimationFrame(frame);
     acc += Math.min(MAX_STEPS * STEP, (now - last) / 1000);
     last = now;
-    while (acc >= STEP) { step(now); acc -= STEP; }
+    let stepped = false;
+    while (acc >= STEP) { step(now); acc -= STEP; stepped = true; }
+    // on a fast screen some frames fall between steps: the cursor still clears its way
+    if (!stepped && ptr.path.length > 1) { sweep(now); walls(); }
     draw();
   }
   new IntersectionObserver(([e]) => {

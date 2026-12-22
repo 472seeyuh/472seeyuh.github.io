@@ -1,6 +1,7 @@
 import { initTheme } from './theme.js';
 import { initSwarm } from './swarm.js';
 import { initParticles } from './particles.js';
+import { initPicker } from './picker.js';
 import { initCats, MAX_CATS } from './cats.js';
 import { initPendulum, COUNT as PEND_COUNT, MAX_COUNT as PEND_MAX, SPREAD as PEND_SPREAD, GRAVITY as PEND_GRAVITY, START_GRAVITY as PEND_START_G } from './pendulum.js';
 import { initBuddy } from './buddy.js';
@@ -40,6 +41,7 @@ if (particles) {
     format: (v) => (+v).toLocaleString('en-US'),
     onInput: (v) => particles.setCount(+v),
   }));
+  safely('shape picker', () => initPicker({ button: $('.shape-toggle'), panel: $('.shape-menu'), particles }));
 } else {
   hero.classList.add('no-webgl');
 }
