@@ -3,6 +3,6 @@
 import * as cars from './cars.js';
 
 onmessage = ({ data: { id, car, N } }) => {
-  const homes = cars[car](N), look = homes.look;
-  postMessage({ id, homes, look }, [homes.buffer, look.buffer]);
+  const homes = cars[car](N), faces = homes.faces;
+  postMessage({ id, homes, faces }, [homes.buffer, faces.buffer]);
 };

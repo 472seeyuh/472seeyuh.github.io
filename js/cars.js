@@ -1,5 +1,5 @@
 // Cars as particle shapes: a Porsche 911 GT3 RS (992.2), a Lamborghini Aventador
-// SVR, a Corvette C8 ZR1, a widebody Nissan 370Z and a Mercedes-AMG GT3, modeled
+// SVR, a Corvette C8 ZR1, a widebody Nissan 370Z and a BMW M4 Competition, modeled
 // by hand here from published dimensions and measurements taken off photos.
 //
 // Two of them don't officially exist, so they're part guess: the 992.2 GT3 RS
@@ -12,19 +12,14 @@
 //   grid   the body skin: stations from nose to tail, each a row of points
 //          from the sill up to the centerline
 //   lines  the drawn details, given flat in one view and projected onto the
-//          skin: [view, points, closed, weight, color]. Views: side (x, y),
+//          skin: [view, points, closed, weight]. Views: side (x, y),
 //          top (x, z), front and rear (z, y)
-//   free   lines in open space, [points, weight, color]
-//   panels flat quads, for wings and blades, [four corners, weight, color]
+//   free   lines in open space, [points, weight]
+//   panels flat quads, for wings and blades, [four corners, weight]
 //   cuts   parts of the skin to thin out, such as glass and intakes:
 //          [view, polygon, how much to keep]
 //   wheels (dish: how far the spokes sit back from the rim)
-//   paint  the body color, then areas of other colors: [view, polygon, color]
-//   decals pictures laid over the skin (see livery.js)
-//   mix    how the particles are shared out between all of those
-// Without paint or a color, particles take the page's own text color.
-
-import { COLORS, KESSA, BOARD, NAME, colorAt } from './livery.js';
+//   mix    a share of the particles that differs from the usual (MIX)
 
 const rand = Math.random;
 const jit = (s) => (rand() + rand() + rand() - 1.5) * s;
@@ -468,126 +463,141 @@ const Z370 = {
   ],
 };
 
-// The Mercedes-AMG GT3 Evo in a livery of its own (see livery.js). The profile was
-// measured from a side photo, scaled by its 2.63 m wheelbase.
-const AMG = {
-  length: 4.80, smooth: true,
+// The 2024 BMW M4 Competition. The outline, lights and grille were measured from
+// BMW's own side, front and rear pictures, scaled by the 2.857 m wheelbase.
+const M4 = {
+  length: 4.794, smooth: true,
   grid: [
-    [[.50, .12, .98], [.32, .11, .96], [.22, .10, .86], [.17, .10, .66], [.15, .10, .45], [.13, .10, .22], [.12, .10, 0]],
-    [[.52, .20, .99], [.36, .30, .97], [.27, .36, .88], [.23, .37, .68], [.21, .36, .46], [.20, .36, .22], [.19, .36, 0]],
-    [[.54, .25, 1.0], [.44, .46, .98], [.38, .58, .88], [.33, .60, .68], [.28, .585, .46], [.26, .58, .22], [.25, .58, 0]],
-    [[.60, .25, 1.0], [.60, .50, 1.0], [.60, .69, .93], [.60, .75, .74], [.60, .73, .50], [.60, .725, .25], [.60, .73, 0]],
-    [[.94, .25, 1.0], [.94, .52, 1.01], [.94, .75, .96], [.94, .825, .78], [.94, .81, .52], [.94, .81, .26], [.94, .815, 0]],
-    [[1.45, .14, .98], [1.45, .45, .93], [1.45, .73, .93], [1.45, .84, .80], [1.45, .855, .56], [1.45, .86, .28], [1.45, .865, 0]],
-    [[2.0, .12, .97], [2.0, .42, .90], [2.0, .72, .92], [2.0, .85, .83], [1.98, .89, .70], [1.90, .90, .36], [1.86, .905, 0]],
-    [[2.5, .12, .97], [2.5, .42, .89], [2.5, .72, .91], [2.5, .86, .84], [2.5, .90, .77], [2.56, 1.14, .54], [2.50, 1.205, 0]],
-    [[3.0, .12, .97], [3.0, .42, .91], [3.0, .73, .93], [3.0, .87, .86], [3.0, .91, .77], [3.0, 1.175, .53], [3.0, 1.238, 0]],
-    [[3.57, .25, 1.0], [3.57, .52, 1.01], [3.57, .78, 1.0], [3.57, .90, .88], [3.57, .94, .74], [3.57, 1.10, .50], [3.57, 1.16, 0]],
-    [[4.05, .26, 1.0], [4.05, .52, 1.01], [4.05, .76, .98], [4.05, .87, .85], [4.05, .90, .68], [4.05, .945, .42], [4.05, .985, 0]],
-    [[4.42, .30, .97], [4.46, .52, .97], [4.49, .72, .92], [4.52, .80, .78], [4.54, .835, .56], [4.56, .85, .28], [4.57, .855, 0]],
-    [[4.46, .28, .96], [4.54, .42, .95], [4.60, .54, .88], [4.65, .58, .72], [4.68, .59, .50], [4.70, .59, .26], [4.71, .59, 0]],
-    [[4.46, .20, .94], [4.55, .22, .92], [4.62, .24, .84], [4.67, .25, .68], [4.70, .25, .48], [4.71, .25, .25], [4.72, .25, 0]],
+    [[.47, .17, .90], [.30, .16, .84], [.18, .16, .72], [.09, .16, .55], [.05, .16, .38], [.03, .16, .20], [.03, .16, 0]],
+    [[.47, .24, .91], [.30, .30, .86], [.17, .37, .75], [.08, .39, .56], [.03, .39, .38], [.01, .39, .20], [.01, .39, 0]],
+    [[.48, .28, .92], [.32, .46, .88], [.20, .56, .78], [.11, .58, .58], [.04, .585, .38], [.005, .60, .20], [0, .60, 0]],
+    [[.50, .30, .93], [.40, .55, .91], [.33, .69, .83], [.24, .725, .63], [.13, .735, .41], [.07, .73, .20], [.06, .725, 0]],
+    [[.55, .30, .935], [.55, .55, .94], [.55, .735, .88], [.53, .82, .71], [.45, .86, .47], [.40, .875, .22], [.39, .875, 0]],
+    [[.86, .28, .935], [.86, .54, .945], [.86, .76, .92], [.86, .855, .78], [.86, .915, .52], [.86, .94, .24], [.86, .94, 0]],
+    [[1.36, .17, .895], [1.36, .45, .905], [1.36, .74, .91], [1.38, .88, .845], [1.42, .95, .66], [1.42, .985, .32], [1.41, .99, 0]],
+    [[1.75, .155, .885], [1.75, .45, .885], [1.75, .75, .885], [1.75, .895, .85], [1.76, .945, .79], [1.83, 1.10, .675], [1.72, 1.13, 0]],
+    [[2.12, .15, .885], [2.12, .45, .88], [2.12, .75, .88], [2.12, .90, .845], [2.12, .96, .80], [2.17, 1.275, .59], [2.12, 1.335, 0]],
+    [[2.6, .15, .885], [2.6, .45, .88], [2.6, .75, .885], [2.6, .91, .845], [2.6, .98, .795], [2.6, 1.33, .57], [2.6, 1.393, 0]],
+    [[3.1, .16, .90], [3.1, .45, .90], [3.1, .75, .905], [3.1, .93, .855], [3.1, 1.02, .775], [3.1, 1.295, .56], [3.1, 1.372, 0]],
+    [[3.72, .28, .935], [3.72, .52, .945], [3.72, .76, .93], [3.72, .93, .86], [3.72, 1.02, .75], [3.72, 1.165, .565], [3.72, 1.245, 0]],
+    [[4.15, .30, .93], [4.18, .52, .94], [4.2, .76, .915], [4.2, .92, .83], [4.2, .985, .70], [4.2, 1.035, .56], [4.2, 1.085, 0]],
+    [[4.28, .30, .905], [4.36, .54, .91], [4.47, .80, .855], [4.56, .92, .74], [4.64, .965, .56], [4.70, 1.005, .30], [4.71, 1.01, 0]],
+    [[4.30, .28, .90], [4.42, .46, .90], [4.54, .66, .84], [4.62, .75, .72], [4.67, .77, .54], [4.69, .77, .28], [4.70, .77, 0]],
+    [[4.32, .27, .89], [4.46, .40, .89], [4.62, .49, .82], [4.72, .51, .69], [4.77, .51, .50], [4.79, .51, .26], [4.794, .51, 0]],
+    [[4.32, .20, .87], [4.45, .26, .85], [4.58, .30, .77], [4.66, .31, .64], [4.70, .31, .48], [4.71, .31, .25], [4.71, .31, 0]],
+    [[4.32, .17, .86], [4.42, .17, .82], [4.52, .17, .72], [4.58, .17, .60], [4.60, .17, .45], [4.61, .17, .24], [4.61, .17, 0]],
   ],
   wheels: [
-    { x: .94, r: .338, rim: .240, arch: .385, z: 1.0, w: .30, spokes: 10, split: .09, dish: .04 },
-    { x: 3.57, r: .350, rim: .240, arch: .395, z: 1.01, w: .32, spokes: 10, split: .09, dish: .06 },
+    { x: .86, r: .338, rim: .252, arch: .382, z: .94, w: .275, spokes: 5, split: .31 },
+    { x: 3.717, r: .340, rim: .268, arch: .385, z: .95, w: .285, spokes: 5, split: .31 },
   ],
   lines: [
-    // door glass and the quarter window behind it
-    ['side', [[2.24, .925], [2.44, 1.04], [2.62, 1.125], [2.86, 1.15], [3.13, 1.14], [3.07, .915], [2.6, .905]], true, 2.2],
-    ['side', [[3.14, .92], [3.20, 1.135], [3.42, 1.09], [3.66, .985], [3.55, .935], [3.30, .92]], true, 2],
-    // fuel filler, door, the long gill behind the front wheel
-    ['side', ring(3.84, .93, .085, .028, 16), true, 1.8],
-    ['side', [[1.70, .80], [1.66, .60], [1.72, .33], [2.95, .40], [3.17, .60], [3.10, .88]], false, 1.2],
-    ['side', [[1.40, .70], [1.76, .66], [1.58, .56], [1.56, .44], [1.68, .32]], false, 2.2],
-    // sill: its top edge, the slots and the exhaust that exits the side
-    ['side', [[1.33, .21], [2.0, .24], [2.7, .30], [3.20, .35]], false, 1.8],
-    ...[1.78, 1.92, 2.06, 2.20, 2.34].map((x) => ['side', [[x, .21], [x + .09, .16]], false, 1.8]),
-    ['side', ring(2.52, .20, .07, .04, 16), true, 2.6],
-    ['side', [[2.72, .25], [2.86, .16], [3.06, .19], [3.10, .30]], true, 1.4],
-    // windshield, rear glass, the hood's shut line and its two slots
-    ['top', [[1.87, 0], [1.91, .36], [2.0, .68], [2.55, .53], [2.50, 0]], false, 2],
-    ['top', [[3.10, 0], [3.12, .46], [3.60, .45], [4.02, .36], [4.10, 0]], false, 1.6],
-    ['top', [[.62, .50], [1.0, .62], [1.84, .72]], false, 1.2],
-    ['top', [[1.68, .30], [1.67, .52], [1.75, .53], [1.76, .30]], true, 2.2],
-    // louvers over the back of the front wheels
-    ...[1.10, 1.18, 1.26, 1.34, 1.42].map((x) => ['top', [[x, .72], [x + .06, .90]], false, 2]),
-    // headlights: an almond, with its two light bars
-    ['front', [[.53, .50], [.58, .62], [.70, .72], [.82, .745], [.86, .68], [.78, .56], [.64, .48]], true, 3],
-    ['front', [[.59, .54], [.70, .64], [.81, .69]], false, 2.4], ['front', [[.63, .52], [.74, .60], [.82, .65]], false, 1.6],
-    // the grille: wide, flaring toward the ground, with upright bars and the star
-    ['front', [[0, .575], [.30, .57], [.47, .535], [.61, .34], [.57, .24], [.32, .20], [0, .195]], false, 2.6],
-    ...[.17, .245, .32, .395].map((z) => ['front', [[z, .555], [z * 1.12, .21]], false, 2]),
-    ['front', [[.46, .525], [.525, .23]], false, 2],
-    ['front', ring(0, .40, .118, .118, 28), true, 3], ['front', ring(0, .40, .104, .104, 28), true, 1.6],
-    ['front', [[0, .40], [0, .505]], false, 3.4], ['front', [[0, .40], [.09, .348]], false, 5],
-    // corner ducts
-    ['front', [[.70, .34], [.90, .36], [.92, .20], [.74, .18]], true, 1.6],
-    // tail: slim lights, star, bumper line, side vents, fins of the diffuser
-    ['rear', [[.42, .715], [.60, .745], [.84, .745], [.92, .705], [.72, .665], [.48, .675]], true, 3.2, 'red'],
-    ['rear', [[.48, .70], [.86, .71]], false, 2.6, 'red'],
-    ['rear', ring(0, .72, .055, .055, 16), true, 2.4],
-    ['rear', [[0, .60], [.50, .60], [.90, .56]], false, 1.2],
-    ['rear', [[.70, .50], [.90, .52], [.92, .28], [.76, .28]], true, 1.8],
-    ['rear', [[0, .40], [.56, .40], [.68, .28]], false, 1.8],
+    // side glass in one long arc, kicked up at its back corner, and the pillar
+    ['side', [[1.60, .925], [1.86, 1.075], [2.02, 1.175], [2.20, 1.262], [2.40, 1.305], [2.62, 1.318], [2.90, 1.296], [3.20, 1.24], [3.42, 1.185], [3.58, 1.13], [3.67, 1.082], [3.32, 1.04], [2.87, .995], [2.30, .962]], true, 2.6],
+    ['side', [[2.84, .995], [2.92, 1.292]], false, 2.2],
+    // door and handle
+    ['side', [[1.60, .905], [1.535, .84], [1.51, .62], [1.52, .40], [1.545, .265], [2.45, .275], [2.66, .305], [2.78, .355], [2.86, .47], [2.92, .64], [2.935, .77], [2.90, .90], [2.86, .985]], false, 1.2],
+    ['side', ring(2.69, .84, .105, .028, 16), true, 2],
+    // the M gill behind the front wheel, and the crease falling from it
+    ['side', [[1.475, .79], [1.41, .782], [1.32, .71], [1.27, .645], [1.268, .615], [1.31, .575], [1.335, .59]], true, 3.2],
+    ['side', [[1.40, .755], [1.30, .625]], false, 2.4],
+    ['side', [[1.32, .565], [1.37, .45], [1.45, .325], [1.54, .30]], false, 1.6],
+    // the line low along the door, rising to the rear wheel
+    ['side', [[1.54, .425], [2.10, .43], [2.60, .445], [3.06, .44], [2.86, .40], [2.50, .365], [1.54, .315]], false, 1.3],
+    ['side', [[2.80, .36], [3.32, .395]], false, 1.2],
+    // shoulders: over the front wheel, and the haunch over the rear one
+    ['side', [[.30, .765], [.50, .80], [.80, .845], [1.10, .87], [1.32, .885], [1.52, .955]], false, 1.4],
+    ['side', [[2.95, .76], [3.16, .74], [3.40, .80], [3.72, .82], [4.0, .79], [4.24, .74]], false, 1],
+    // skirt
+    ['side', [[1.27, .235], [2.2, .25], [3.30, .245]], false, 2], ['side', [[1.27, .175], [2.2, .165], [3.30, .17]], false, 1.6],
+    // the back of the headlight, picking up where the front view leaves it at the corner
+    ['side', [[.36, .735], [.42, .747], [.50, .745], [.57, .722], [.42, .655], [.33, .628], [.23, .62]], false, 3.4],
+    // taillight, and the bumper's edge running up to it from the wheel
+    ['side', [[4.534, .885], [4.40, .915], [4.26, .918], [4.21, .885], [4.26, .855], [4.40, .80], [4.50, .765], [4.578, .75]], false, 3.4],
+    ...[0, .06, .12].map((d) => ['side', [[4.29 + d, .90 - d * .1], [4.38 + d, .82 - d * .2]], false, 2]),
+    ['side', [[3.98, .63], [4.25, .69], [4.33, .72], [4.38, .79]], false, 1.2],
+    // black trim round the bottom of the rear bumper
+    ['side', [[4.12, .275], [4.22, .305], [4.45, .36], [4.66, .375]], false, 2.4],
+    // windshield, rear glass, trunk lid
+    ['top', [[1.41, 0], [1.44, .34], [1.52, .60], [1.63, .75], [1.90, .655], [2.15, .575], [2.12, .28], [2.11, 0]], false, 2.2],
+    ['top', [[3.42, 0], [3.44, .30], [3.50, .54], [3.90, .565], [4.18, .545], [4.23, .28], [4.24, 0]], false, 2],
+    ['top', [[4.24, .57], [4.50, .585], [4.66, .56]], false, 1.2],
+    // the carbon roof's two long fins
+    ['top', [[2.18, .30], [2.70, .27], [3.38, .19]], false, 2.4], ['top', [[2.18, .34], [2.70, .31], [3.38, .22]], false, 1.2],
+    // hood: its edge, and the two channels running up from the grille
+    ['top', [[.11, 0], [.12, .20], [.16, .36], [.24, .52], [.34, .66], [.52, .76], [.86, .80], [1.30, .81], [1.52, .78]], false, 1.4],
+    ['top', [[.17, .10], [.60, .115], [1.38, .14]], false, 2], ['top', [[.24, .33], [.60, .37], [1.40, .47]], false, 2],
+    ['top', [[.26, .12], [.24, .31]], false, 1.2],
+    // the tall kidney grille, with double bars across each half
+    ['front', [[.052, .635], [.09, .668], [.17, .676], [.28, .668], [.305, .652], [.332, .58], [.345, .50], [.335, .425], [.31, .355], [.262, .262], [.22, .243], [.075, .245], [.045, .262], [.028, .30], [.030, .56]], true, 4],
+    ...[.63, .575, .52, .465, .41, .355, .30].flatMap((y) => {
+      const out = y > .5 ? .325 - Math.max(0, y - .58) * .4 : .345 - (.5 - y) * .32;
+      return [['front', [[.042, y], [out, y]], false, 1.5], ['front', [[.042, y - .014], [out, y - .014]], false, .9]];
+    }),
+    ['front', ring(0, .70, .036, .024, 18), true, 3],
+    // slim headlights with two upright light bars each
+    ['front', [[.79, .735], [.71, .728], [.56, .692], [.42, .65], [.39, .625], [.42, .595], [.47, .578], [.61, .583], [.74, .605], [.79, .62]], false, 3.4],
+    ...[[.545, .60, .667, .59], [.725, .775, .708, .618]].flatMap(([z, z2, y, y2]) => [0, .012, .024].map((d) => ['front', [[z + d, y], [z - .015 + d, y2]], false, 4.5])),
+    ['front', ring(.655, .645, .028, .022, 12), true, 2],
+    // bumper: the lower intakes, the blades above them and the slits at the corners
+    ['front', [[.355, .385], [.585, .398], [.655, .29], [.63, .26], [.56, .235], [.26, .222]], true, 2.6],
+    ['front', [[.50, .39], [.415, .24]], false, 2],
+    ['front', [[.345, .515], [.55, .53], [.73, .54], [.80, .51]], false, 1.2],
+    ['front', [[.655, .285], [.54, .49], [.70, .465]], false, 1.8],
+    ['front', [[.80, .49], [.785, .43], [.79, .28], [.82, .265]], true, 2],
+    ['front', [[0, .20], [.40, .195], [.70, .20], [.88, .22]], false, 1.8],
+    // tail: the lights, pointing in along the trunk, with their three thin lines
+    ['rear', [[.79, .885], [.60, .868], [.40, .846], [.265, .825], [.29, .805], [.35, .78], [.56, .775], [.66, .748], [.79, .75]], false, 3.6],
+    ...[0, .013, .026].map((d) => ['rear', [[.31, .80 + d], [.60, .81 + d], [.70, .825 + d], [.765 - d, .845 + d * .6], [.775 - d, .775]], false, 2.2]),
+    // trunk edge, the fold over the plate, the plate and the badge
+    ['rear', [[.585, .955], [.585, .80], [.555, .70], [.50, .63], [.43, .597], [0, .588]], false, 1.6],
+    ['rear', [[0, .832], [.265, .828]], false, 1.6],
+    ['rear', [[0, .795], [.25, .795], [.25, .70], [0, .70]], false, 1],
+    ['rear', ring(0, .89, .048, .046, 20), true, 3],
+    // bumper: its fold, and the upright reflectors
+    ['rear', [[0, .495], [.54, .492], [.63, .45], [.70, .34]], false, 1.4],
+    ['rear', [[.78, .555], [.79, .345], [.765, .345], [.765, .54]], true, 2.4],
+    // diffuser between two pairs of exhausts
+    ['rear', [[0, .398], [.52, .398], [.61, .375], [.64, .30], [.80, .285], [.87, .27]], false, 2.4],
+    ['rear', [[.19, .395], [.195, .235], [0, .235]], false, 1.8],
+    ['rear', [[.42, .395], [.49, .235], [.555, .235], [.56, .395]], false, 1.6],
+    ['rear', [[.045, .39], [.045, .24]], false, 1.2], ['rear', [[.12, .39], [.12, .24]], false, 1.2],
+    ...[.268, .384].flatMap((z) => [['rear', ring(z, .272, .050, .050, 18), true, 3.4], ['rear', ring(z, .272, .038, .038, 16), true, 1.8]]),
   ],
   cuts: [
-    ['side', [[2.24, .925], [2.62, 1.125], [2.86, 1.15], [3.20, 1.14], [3.42, 1.09], [3.66, .985], [3.55, .935], [2.6, .905]], .06],
-    ['side', [[1.32, .72], [1.76, .66], [1.58, .56], [1.56, .44], [1.68, .32], [1.30, .30]], .06],
-    ['top', [[1.87, 0], [2.0, .68], [2.42, .56], [2.38, 0]], .1],
-    ['top', [[3.10, 0], [3.12, .46], [4.02, .36], [4.10, 0]], .15],
-    ['top', [[1.68, .30], [1.67, .52], [1.75, .53], [1.76, .30]], .05],
-    ['front', [[0, .575], [.30, .57], [.47, .535], [.61, .34], [.57, .24], [.32, .20], [0, .195]], .05],
-    ['front', [[.53, .50], [.58, .62], [.70, .72], [.82, .745], [.86, .68], [.78, .56], [.64, .48]], .15],
-    ['rear', [[0, .40], [.56, .40], [.68, .28], [.68, .1], [0, .1]], .2],
+    ['side', [[1.60, .925], [1.86, 1.075], [2.02, 1.175], [2.20, 1.262], [2.40, 1.305], [2.62, 1.318], [2.90, 1.296], [3.20, 1.24], [3.42, 1.185], [3.58, 1.13], [3.67, 1.082], [3.32, 1.04], [2.87, .995], [2.30, .962]], .06],
+    ['side', [[1.475, .79], [1.41, .782], [1.32, .71], [1.27, .645], [1.268, .615], [1.31, .575], [1.335, .59]], .05],
+    ['front', [[0, .60], [.052, .635], [.09, .668], [.28, .668], [.305, .652], [.332, .58], [.345, .50], [.335, .425], [.31, .355], [.262, .262], [.22, .243], [.075, .245], [.028, .30], [.030, .56]], .04],
+    ['front', [[.79, .735], [.71, .728], [.56, .692], [.42, .65], [.39, .625], [.42, .595], [.47, .578], [.61, .583], [.74, .605], [.79, .62]], .12],
+    ['side', [[.36, .735], [.42, .747], [.50, .745], [.57, .722], [.42, .655], [.33, .628], [.23, .62]], .12],
+    ['front', [[.355, .385], [.585, .398], [.655, .29], [.63, .26], [.56, .235], [.26, .222]], .05],
+    ['rear', [[.79, .885], [.60, .868], [.40, .846], [.265, .825], [.29, .805], [.35, .78], [.56, .775], [.66, .748], [.79, .75]], .2],
+    ['side', [[4.534, .885], [4.40, .915], [4.26, .918], [4.21, .885], [4.26, .855], [4.40, .80], [4.50, .765], [4.578, .75]], .2],
+    ['rear', [[0, .398], [.52, .398], [.61, .375], [.64, .30], [.66, .16], [0, .16]], .15],
+    ['top', [[1.41, 0], [1.44, .34], [1.52, .60], [1.63, .75], [1.90, .655], [2.15, .575], [2.12, .28], [2.11, 0]], .12],
+    ['top', [[3.42, 0], [3.44, .30], [3.50, .54], [3.90, .565], [4.18, .545], [4.23, .28], [4.24, 0]], .15],
   ],
-  paint: {
-    body: 'sea',
-    areas: [
-      ['side', [[1.3, 0], [1.33, .21], [2.0, .24], [2.7, .30], [3.20, .35], [3.2, 0]], 'navy'],
-      ['side', [[0, 0], [0, .20], [.60, .20], [.60, 0]], 'navy'], ['side', [[4.0, 0], [4.0, .40], [4.9, .40], [4.9, 0]], 'navy'],
-      // a coral slash rising over the rear fender, and coral tips on the front ones
-      ['side', [[3.10, .36], [3.34, .36], [4.10, .96], [3.74, .96]], 'coral'],
-      ['side', [[4.18, .42], [4.30, .42], [4.60, .72], [4.60, .88], [4.50, .88]], 'coral'],
-      ['top', [[.40, .80], [.62, .70], [1.05, .72], [1.30, .92], [.50, .96]], 'coral'],
-      ['top', [[2.40, 0], [2.42, .56], [2.56, .54], [2.52, 0]], 'navy'],
-    ],
-  },
   free: [
-    // splitter
-    [[[.02, .085, 0], [.04, .085, .55], [.14, .085, .90], [.36, .085, 1.02], [.56, .085, 1.03]], 3.4],
-    // dive planes
-    [[[.24, .30, .90], [.40, .38, 1.02], [.58, .46, 1.02]], 3, 'coral'], [[[.22, .20, .90], [.38, .24, 1.03], [.58, .28, 1.03]], 3, 'coral'],
-    [[[1.33, .12, 1.0], [2.2, .11, 1.0], [3.16, .12, 1.0]], 3, 'coral'],
-    // swan-neck mounts, wing and end plates
-    [[[4.22, .90, .36], [4.26, 1.10, .36], [4.36, 1.265, .36], [4.50, 1.255, .36]], 3.4],
-    [[[4.42, .87, .36], [4.42, 1.05, .36], [4.46, 1.19, .36]], 2.6],
-    [[[4.36, 1.185, 0], [4.36, 1.185, .92]], 3, 'coral'], [[[4.66, 1.215, 0], [4.66, 1.215, .92]], 2, 'coral'],
-    [[[4.68, 1.23, 0], [4.68, 1.23, .92]], 2, 'coral'], [[[4.79, 1.275, 0], [4.79, 1.275, .92]], 3, 'coral'],
-    [[[4.32, 1.245, .93], [4.33, 1.03, .93], [4.78, 1.03, .93], [4.84, 1.10, .93], [4.84, 1.30, .93], [4.32, 1.245, .93]], 2.8, 'coral'],
-    // diffuser
-    ...[.10, .26, .42, .58].map((z) => [[[4.40, .10, z], [4.76, .15, z], [4.76, .33, z], [4.66, .36, z]], 2.2]),
-    [[[4.76, .15, 0], [4.76, .15, .74]], 2],
-    // mirrors
-    [[[2.26, .91, .82], [2.24, .97, .95]], 1.8],
-    [[[2.22, .94, .92], [2.20, 1.04, .94], [2.28, 1.05, 1.10], [2.32, .96, 1.09], [2.22, .94, .92]], 3, 'coral'],
+    // the lip spoiler, a little higher on each side than in the middle
+    [[[4.60, .965, .575], [4.67, 1.01, .46], [4.71, 1.04, .30], [4.72, 1.045, .20], [4.72, 1.03, .14], [4.73, 1.03, 0]], 3.2],
+    // shark fin
+    [[[3.18, 1.375, 0], [3.31, 1.415, 0], [3.35, 1.36, 0]], 2.6],
+    // front lip and side skirts
+    [[[.02, .13, 0], [.04, .13, .40], [.15, .13, .70], [.30, .135, .84]], 2.2],
+    [[[1.27, .14, .90], [2.2, .13, .915], [3.32, .15, .915]], 2.2],
+    // mirrors, on their two-armed stalks
+    [[[1.78, .95, .80], [1.80, .965, .90]], 2], [[[1.84, 1.04, .72], [1.84, 1.05, .90]], 2],
+    [[[1.80, .955, .89], [1.79, 1.06, .88], [1.82, 1.075, 1.00], [1.85, 1.05, 1.045], [1.85, .985, 1.04], [1.80, .955, .89]], 2.6],
+    [[[1.93, .965, .89], [1.94, 1.06, .89], [1.94, 1.055, 1.03], [1.93, .985, 1.03], [1.93, .965, .89]], 1.8],
   ],
   panels: [
-    [[[4.36, 1.185, 0], [4.36, 1.185, .92], [4.66, 1.215, .92], [4.66, 1.215, 0]], 2, 'coral'],
-    [[[4.68, 1.23, 0], [4.68, 1.23, .92], [4.79, 1.275, .92], [4.79, 1.275, 0]], 2, 'white'],
-    [[[4.32, 1.245, .93], [4.33, 1.03, .93], [4.84, 1.05, .93], [4.84, 1.30, .93]], 1.6, 'coral'],
-    [[[.17, .10, 0], [.36, .10, .98], [.14, .085, .90], [.02, .085, 0]], 1],
-    [[[.22, .20, .90], [.40, .38, 1.02], [.58, .46, 1.02], [.58, .28, 1.03]], 1.6, 'coral'],
-    [[[2.22, .94, .92], [2.20, 1.04, .94], [2.28, 1.05, 1.10], [2.32, .96, 1.09]], 4, 'coral'],
+    [[[4.60, .965, .575], [4.71, 1.04, .30], [4.66, 1.005, .30], [4.57, .96, .575]], 1.6],
+    [[[1.80, .955, .89], [1.79, 1.06, .88], [1.85, 1.05, 1.045], [1.85, .985, 1.04]], .6],
+    [[[1.79, 1.06, .88], [1.94, 1.06, .89], [1.94, 1.055, 1.03], [1.85, 1.05, 1.045]], .5],
+    [[[.03, .16, 0], [.09, .16, .55], [.06, .13, .55], [.02, .13, 0]], 1],
+    [[[1.27, .14, .90], [1.27, .22, .89], [3.30, .22, .905], [3.32, .15, .915]], .25],
   ],
-  // at: the middle of the picture, in its view; size: width, height; weight: how solid it is
-  decals: [
-    { art: KESSA, view: 'top', at: [1.19, 0], size: [1.10, .98], weight: 1.5 },
-    { art: NAME, view: 'top', at: [.525, 0], size: [1.04, .30], weight: 1.6 },
-    { art: KESSA, view: 'side', at: [2.76, .585], size: [.74, .64], weight: 1.5 },
-    { art: BOARD, view: 'side', at: [2.06, .565], size: [.44, .47], weight: 1.4 },
-  ],
-  mix: { lines: .24, ribs: .03, skin: .34, wheels: .11, panels: .06, decals: .22 },
+  mix: { panels: .015 },  // no big wing to spread them over
 };
 
 function ring(cx, cy, rx, ry, n) {
@@ -698,28 +708,6 @@ const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u
 const unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
 const area = ([a, b, c]) => Math.hypot(...cross(minus(b, a), minus(c, a))) / 2;
 
-// Lay a picture on the skin: cut it into small cells and find where each lands.
-// The hood reads the right way up from in front of the car. On the sides it's
-// placed twice, so it isn't mirrored on either one.
-const CELL = 0.007;
-function decal({ art, view, at, size, weight }, look, arch) {
-  const cells = [], taken = new Set(), nu = Math.round(size[0] / CELL), nv = Math.round(size[1] / CELL);
-  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-    const color = colorAt(art, ((i + .5) / nu) * 100, ((j + .5) / nv) * 100);
-    if (!color) continue;
-    const u = ((i + .5) / nu - .5) * size[0], v = ((j + .5) / nv - .5) * size[1];
-    for (const side of view === 'top' ? [u > 0 ? -1 : 1] : [1, -1]) {
-      const [a, b] = view === 'top' ? [at[0] + v, Math.abs(u)] : [at[0] - u * side, at[1] + v];
-      const p = look(a, b);
-      if (!p || arch(p)) continue;
-      taken.add(spot(view, side, a, b));
-      cells.push({ p, side, color, view, weight: weight * (color === 'ink' ? .3 : 1) });
-    }
-  }
-  return { cells, taken };
-}
-const spot = (view, side, a, b) => (view === 'top' ? 4e8 : 0) + (side > 0 ? 2e8 : 0) + Math.floor(a / .02) * 1e4 + Math.floor(b / .02);
-
 // Which way a part in open space faces, so the body hides the ones behind it:
 // low parts face out from the nose, the tail or the sides. Wings, mirrors and
 // scoops stand clear of the body, so they're never hidden (null).
@@ -732,9 +720,9 @@ function outward(pts, car) {
 function build(car) {
   const { tris, ribs } = skin(car);
   const arch = (p) => p[2] > 0.5 && car.wheels.some((w) => Math.hypot(p[0] - w.x, p[1] - w.r) < w.arch);
-  const segs = [];                              // [from, to, weight, color, faces]
+  const segs = [];                              // [from, to, weight, faces]
   const project = {}, look = (view) => project[view] ||= projector(tris, view);
-  for (const [view, pts, closed, weight, color] of car.lines) {
+  for (const [view, pts, closed, weight] of car.lines) {
     const hit = look(view);
     const path = closed ? [...pts, pts[0]] : pts;
     let prev = null;
@@ -744,14 +732,14 @@ function build(car) {
       for (let k = i ? 1 : 0; k <= n; k++) {
         const p = hit(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n));
         // a jump means the line slid off one part of the skin onto another
-        if (p && prev && dist(p, prev) < 0.2 && !arch(p)) segs.push([prev, p, weight, color, p[3]]);
+        if (p && prev && dist(p, prev) < 0.2 && !arch(p)) segs.push([prev, p, weight, p[3]]);
         prev = p;
       }
     }
   }
-  for (const [pts, weight, color] of car.free) {
+  for (const [pts, weight] of car.free) {
     const faces = outward(pts, car);
-    for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1], pts[i], weight, color, faces, true]);
+    for (let i = 1; i < pts.length; i++) segs.push([pts[i - 1], pts[i], weight, faces]);
   }
   // wheel arch lips, following the skin
   for (const w of car.wheels) {
@@ -759,12 +747,10 @@ function build(car) {
     for (let i = 0; i <= 40; i++) {
       const a = lerp(-0.12, Math.PI + 0.12, i / 40);
       const p = look('side')(w.x + Math.cos(a) * w.arch, w.r + Math.sin(a) * w.arch);
-      if (p && prev) segs.push([prev, p, 2.4, undefined, p[3]]);
+      if (p && prev) segs.push([prev, p, 2.4, p[3]]);
       prev = p;
     }
   }
-  const pictures = (car.decals || []).map((d) => decal(d, look(d.view), arch));
-  const taken = new Set(pictures.flatMap((d) => [...d.taken]));
   // the ends of the car are the only places a front or rear view applies
   const applies = { side: (p) => p[2] > 0.4, top: (p) => p[1] > 0.4, front: (p) => p[0] < 0.9, rear: (p) => p[0] > car.length - 0.9 };
   const inArea = (p, view, poly) => applies[view](p) && inside(poly, p[AXES[view][0]], p[AXES[view][1]]);
@@ -773,12 +759,8 @@ function build(car) {
     segs: picker(segs, (s) => dist(s[0], s[1]) * s[2]),
     ribs: picker(ribs.filter((r) => dist(r[0], r[1]) > 1e-4), (r) => dist(r[0], r[1])),
     tris: picker(tris, area),
-    panels: picker(car.panels.map(([q, w, color]) => [q, w, color, outward(q, car)]), ([q, w]) => (area([q[0], q[1], q[2]]) + area([q[0], q[2], q[3]])) * w),
-    cells: pictures.length ? picker(pictures.flatMap((d) => d.cells), (c) => c.weight) : null,
+    panels: picker(car.panels.map(([q, w]) => [q, w, outward(q, car)]), ([q, w]) => (area([q[0], q[1], q[2]]) + area([q[0], q[2], q[3]])) * w),
     keep: (p) => !arch(p) && rand() < thin(p),
-    // is there a picture here?
-    covered: (p, side) => taken.size > 0 && ((p[1] > .5 && p[0] < 1.8 && taken.has(spot('top', side, p[0], p[2]))) || (p[2] > .8 && taken.has(spot('side', side, p[0], p[1])))),
-    paint: (p) => car.paint && (car.paint.areas.findLast(([view, poly]) => inArea(p, view, poly))?.[2] ?? car.paint.body),
   };
 }
 
@@ -804,38 +786,33 @@ function wheelPoint(w) {
 }
 
 const SPAN = 2.15;    // how long a car is drawn, in the shapes' own units
-const MIX = { lines: .45, ribs: .07, skin: .24, wheels: .17, panels: .07, decals: 0 };
-// Returns the points, with a "look" beside them: eight bytes a particle, its
-// color (red, green, blue, and how much of it to use) and which way it faces
+// how the particles are shared out between a car's parts
+const MIX = { lines: .45, ribs: .07, skin: .24, wheels: .17, panels: .07 };
+// Returns the points, with which way each one faces beside them as four bytes
 // (x, y, z, unused), so the far side of the car can be faded out.
 function make(car) {
   let parts = null;
-  const mix = car.mix || MIX;
+  const mix = { ...MIX, ...car.mix };
   const share = picker(Object.keys(mix), (k) => mix[k]);
   return (N) => {
     parts ||= build(car);
     const out = new Float32Array(N * 3), k = SPAN / (car.reach || car.length);
-    const look = new Uint8Array(N * 8), faces = new Int8Array(look.buffer);
+    const faces = new Int8Array(N * 4);
     const mid = 0.6;      // meters up from the ground that sits at the center
     for (let i = 0; i < N; i++) {
-      const kind = share();
-      let s = rand() < 0.5 ? -1 : 1, p, n = null, color, j = 0.004;
+      const kind = share(), s = rand() < 0.5 ? -1 : 1;
+      let p, n, j = 0.004;
       if (kind === 'lines') {
-        for (let t = 0; t < 12; t++) {
-          const [a, b, , c, f, free] = parts.segs(), q = rand();
-          p = [lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q)];
-          color = c; n = f;
-          if (free || !parts.covered(p, s)) break;
-        }
-        j = 0.007;
+        const [a, b, , f] = parts.segs(), t = rand();
+        p = [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+        n = f; j = 0.007;
       } else if (kind === 'ribs') {
         for (let t = 0; t < 12; t++) {
           const [a, b, f] = parts.ribs(), q = rand();
           p = [lerp(a[0], b[0], q), lerp(a[1], b[1], q), lerp(a[2], b[2], q)];
           n = f;
-          if (parts.keep(p) && !parts.covered(p, s)) break;
+          if (parts.keep(p)) break;
         }
-        color = parts.paint(p);
       } else if (kind === 'skin') {
         for (let t = 0; t < 12; t++) {
           const [a, b, c, f] = parts.tris();
@@ -843,32 +820,23 @@ function make(car) {
           if (u + v > 1) { u = 1 - u; v = 1 - v; }
           p = [0, 1, 2].map((q) => a[q] + (b[q] - a[q]) * u + (c[q] - a[q]) * v);
           n = f;
-          if (parts.keep(p) && !parts.covered(p, s)) break;
+          if (parts.keep(p)) break;
         }
-        color = parts.paint(p);
       } else if (kind === 'wheels') {
         p = wheelPoint(car.wheels[(rand() * car.wheels.length) | 0]);
         n = p[3];
-      } else if (kind === 'panels') {
-        const [[a, b, c, d], , tint, f] = parts.panels(), u = rand(), v = rand();
-        p = [0, 1, 2].map((q) => lerp(lerp(a[q], b[q], u), lerp(d[q], c[q], u), v));
-        color = tint; n = f;
       } else {
-        // somewhere in one of a picture's cells, kept on the slope of the skin
-        const cell = parts.cells(), [A, B, C] = AXES[cell.view];
-        p = cell.p.slice(0, 3); n = cell.p[3]; s = cell.side; color = cell.color; j = 0;
-        const da = (rand() - .5) * CELL, db = (rand() - .5) * CELL;
-        p[A] += da; p[B] += db;
-        if (Math.abs(n[C]) > .2) p[C] -= (n[A] * da + n[B] * db) / n[C];
+        const [[a, b, c, d], , f] = parts.panels(), u = rand(), v = rand();
+        p = [0, 1, 2].map((q) => lerp(lerp(a[q], b[q], u), lerp(d[q], c[q], u), v));
+        n = f;
       }
-      const o = i * 3, l = i * 8;
+      const o = i * 3, l = i * 4;
       out[o] = (car.length / 2 - p[0] + jit(j)) * k;
       out[o + 1] = (p[1] - mid + jit(j)) * k;
       out[o + 2] = (p[2] * s + jit(j)) * k;
-      if (color) { look.set(COLORS[color], l); look[l + 3] = 255; }
-      if (n) { faces[l + 4] = -n[0] * 127; faces[l + 5] = n[1] * 127; faces[l + 6] = n[2] * s * 127; }
+      if (n) { faces[l] = -n[0] * 127; faces[l + 1] = n[1] * 127; faces[l + 2] = n[2] * s * 127; }
     }
-    out.look = look;
+    out.faces = faces;
     return out;
   };
 }
@@ -877,4 +845,4 @@ export const gt3rs = make(GT3RS);
 export const aventador = make(SVR);
 export const zr1 = make(ZR1);
 export const widebody370z = make(Z370);
-export const amggt3 = make(AMG);
+export const m4 = make(M4);

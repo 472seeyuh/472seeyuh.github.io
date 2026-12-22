@@ -85,7 +85,7 @@ p, h1, h2, dl, dd { margin: 0; }
 .bar {
   position: fixed; inset: 0 0 auto 0; z-index: 50;
   height: var(--bar-h);
-  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 28px; align-items: center;
   padding: 0 var(--pad);
   color: #fff;
   mix-blend-mode: difference;
@@ -611,6 +611,12 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 .theme-wiping .bar { z-index: 93; }
 
 /* ---------- Small screens ---------- */
+@media (max-width: 1080px) {
+  /* five links and every tool only fit without the numbers */
+  .bar-nav { gap: 16px; }
+  .bar-nav span { display: none; }
+  .bar-tools { gap: 16px; }
+}
 @media (max-width: 860px) {
   .bar { grid-template-columns: 1fr auto; }
   .bar-nav { display: none; }
@@ -829,3 +835,20 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 .bd-pity.is-full { color: var(--accent); }
 .bd-pity.is-full .bd-pity-bar i { background: var(--accent); }
 .bd-oddsbox tfoot td { text-align: left; color: var(--dim); padding-top: 6px; line-height: 1.5; }
+
+/* ==========================================================
+   PC (pc.html): one row per part
+   ========================================================== */
+.pc-parts { margin: 0 var(--pad) clamp(90px, 12vw, 160px); padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
+.pc-part {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr); gap: 14px 24px; align-items: baseline;
+  padding: 30px 0; border-bottom: 1px solid var(--line);
+}
+.pc-kind { color: var(--dim); }
+.pc-name { max-width: 18ch; font-size: clamp(1.5rem, 2.7vw, 2.4rem); font-weight: 400; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; }
+.pc-specs > div { display: grid; grid-template-columns: 11ch minmax(0, 1fr); gap: 16px; padding: 3px 0; }
+.pc-specs dt { color: var(--dim); }
+@media (max-width: 860px) {
+  .pc-part { grid-template-columns: minmax(0, 1fr); padding: 24px 0; }
+  .pc-name { max-width: none; }
+}

@@ -23,7 +23,7 @@ export const COUNT = 150000;     // live particles to start with
 export const MAX_COUNT = 300000; // buffers are sized for this many
 export const MIN_COUNT = 5000;
 const BREAK_BELOW = 0.35;     // the shape breaks when fewer than this share of particles are in place
-const ARM_ABOVE = 0.85;      // a new shape can break once this share has arrived
+const SETTLE = 4;            // seconds a new shape gets to form before it can break (they take about 3.5)
 const IN_PLACE = 0.06;       // how close to its home counts as in place (shapes are about 2.5 across)
 const SAMPLE_RUNS = 16, SAMPLE_RUN = 256; // particles measured: 16 runs of 256, spread over all of them
 const SAMPLE_EVERY = 0.08;   // seconds between measurements
@@ -116,8 +116,7 @@ const RENDER_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aVel;
-layout(location = 2) in vec4 aPaint;  // its own color, and how much of it to use
-layout(location = 3) in vec3 aFace;   // which way its surface faces, or zero for none
+layout(location = 2) in vec3 aFace;   // which way its surface faces, or zero for none
 uniform vec3 uEye;
 uniform mat4 uMVP;
 uniform float uSize;
@@ -139,8 +138,7 @@ void main() {
     seen = mix(0.05, 1.0, smoothstep(-0.1, 0.22, dot(normalize(aFace), normalize(uEye - aPos))));
     seen = mix(seen, 1.0, h);
   }
-  vec3 color = mix(uColor, aPaint.rgb, aPaint.a);
-  vColor = vec4(mix(color, uHot, h), uAlpha * (1.0 + h * 0.5) * near * seen);
+  vColor = vec4(mix(uColor, uHot, h), uAlpha * (1.0 + h * 0.5) * near * seen);
 }`;
 
 const RENDER_FS = `#version 300 es
@@ -340,8 +338,7 @@ const SHAPES = [
   { name: 'aventador svr', car: 'aventador' },
   { name: 'corvette c8 zr1', car: 'zr1' },
   { name: 'widebody 370z', car: 'widebody370z' },
-  // painted: colors cover each other instead of adding up, which would turn them white
-  { name: 'amg gt3 kessa', car: 'amggt3', painted: true },
+  { name: 'bmw m4 competition', car: 'm4' },
   { name: 'torus knot', make: torusKnot },
   { name: 'tesseract', make: tesseract },
   { name: 'gyroscope', make: gyroscope },
@@ -460,17 +457,15 @@ export function initParticles({ canvas, section, hud }) {
   const homes = buffer(gl, homeData, gl.STATIC_DRAW);
 
   const updVao = [0, 1].map((i) => vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4], [homes, 2, 3]]));
-  // each particle's color and facing: eight bytes, all zero for a plain shape
-  const plain = new Uint8Array(N * 8);
-  const looks = buffer(gl, plain, gl.STATIC_DRAW);
+  // which way each particle faces: four bytes, all zero for anything but a car
+  const plain = new Int8Array(N * 4);
+  const faces = buffer(gl, plain, gl.STATIC_DRAW);
   const renVao = [0, 1].map((i) => {
     const v = vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4]]);
     gl.bindVertexArray(v);
-    gl.bindBuffer(gl.ARRAY_BUFFER, looks);
+    gl.bindBuffer(gl.ARRAY_BUFFER, faces);
     gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 8, 0);
-    gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 3, gl.BYTE, true, 8, 4);
+    gl.vertexAttribPointer(2, 3, gl.BYTE, true, 4, 0);
     gl.bindVertexArray(null);
     return v;
   });
@@ -540,8 +535,8 @@ export function initParticles({ canvas, section, hud }) {
   let worker = null, job = 0;
   try {
     worker = new Worker(new URL('./cars.worker.js', import.meta.url), { type: 'module' });
-    worker.onmessage = ({ data: { id, homes: made, look } }) => {
-      made.look = look;
+    worker.onmessage = ({ data: { id, homes: made, faces: facing } }) => {
+      made.faces = facing;
       ready(id, made);
     };
     worker.onerror = () => { worker = null; if (!nextHomes) prepare(next, true); };
@@ -650,15 +645,15 @@ export function initParticles({ canvas, section, hud }) {
   section.addEventListener('pointerleave', () => { pointer.inside = false; pointer.world = null; });
 
   // ---- state
-  // armed: the shape has assembled, so it can break
-  let armed = false, burst = 0, time = 0, ay = 0.4, swing = 0, turntable = 0, last = performance.now(), running = false, raf = 0;
+  // formedAt: when the shape on screen started to form
+  let formedAt = 0, burst = 0, time = 0, ay = 0.4, swing = 0, turntable = 0, last = performance.now(), running = false, raf = 0;
 
   function morph() {
     if (!nextHomes) nextHomes = build(next);
     gl.bindBuffer(gl.ARRAY_BUFFER, homes);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes);
-    gl.bindBuffer(gl.ARRAY_BUFFER, looks);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes.look || plain);
+    gl.bindBuffer(gl.ARRAY_BUFFER, faces);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes.faces || plain);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     homeData = nextHomes;
     dropSample();
@@ -668,7 +663,7 @@ export function initParticles({ canvas, section, hud }) {
     setShapeLabel();
     // a car swings round as it forms, to show its front corner first
     if (shown.car) swing = Math.atan2(Math.sin(FRONT - ay), Math.cos(FRONT - ay));
-    armed = false;
+    formedAt = time;
     burst = 2.2;
     prepare(after(shown));
   }
@@ -727,8 +722,8 @@ export function initParticles({ canvas, section, hud }) {
         hud.int.textContent = `${integrity}%`;
         hud.bar.style.transform = `scaleX(${integrity / 100})`;
       }
-      if (inPlace >= ARM_ABOVE) armed = true;
-      else if (armed && inPlace < BREAK_BELOW) morph();
+      // by now it has had time to form, so it's the cursor holding it apart
+      if (inPlace < BREAK_BELOW && time - formedAt > SETTLE) morph();
     }
 
     // ---- physics step on the GPU
@@ -758,8 +753,7 @@ export function initParticles({ canvas, section, hud }) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
-    const { painted } = shown;
-    if (theme.additive && !painted) gl.blendFunc(gl.ONE, gl.ONE);
+    if (theme.additive) gl.blendFunc(gl.ONE, gl.ONE);
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(ren.p);
     gl.uniformMatrix4fv(ren.u.uMVP, false, mvp);
@@ -767,7 +761,7 @@ export function initParticles({ canvas, section, hud }) {
     gl.uniform3fv(ren.u.uEye, from);
     gl.uniform3fv(ren.u.uColor, theme.color);
     gl.uniform3fv(ren.u.uHot, [1, 0.3, 0.1]);
-    gl.uniform1f(ren.u.uAlpha, Math.min(1, (painted ? 0.5 : theme.alpha) * density * countGain));
+    gl.uniform1f(ren.u.uAlpha, Math.min(1, theme.alpha * density * countGain));
     gl.bindVertexArray(renVao[nxt]);
     gl.drawArrays(gl.POINTS, 0, live);
     gl.bindVertexArray(null);
@@ -798,7 +792,7 @@ export function initParticles({ canvas, section, hud }) {
     setCount(n) {
       const was = live;
       live = Math.round(Math.min(MAX_COUNT, Math.max(MIN_COUNT, n)));
-      if (live > was) armed = false;   // new arrivals aren't damage: wait for them
+      if (live > was) formedAt = time;   // new arrivals aren't damage: wait for them
       dropSample();
       countGain = Math.min(3, Math.max(0.6, Math.sqrt(COUNT / live)));
       hud.count.textContent = live.toLocaleString('en-US');
