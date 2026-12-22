@@ -391,6 +391,8 @@ html:not(.js) .buddy-toggle { display: none; }
 .bd-owned { color: var(--fg); }
 .bd-bits { color: var(--dim); font-variant-numeric: tabular-nums; }
 .is-folded .bd-body { display: none; }
+/* closed, the bar grows to fit, so "roll ready" is never cut off */
+.buddy-dock.is-folded { width: auto; min-width: min(280px, calc(100vw - 2 * var(--pad))); max-width: calc(100vw - 2 * var(--pad)); }
 .bd-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px; border-top: 1px solid var(--line); }
 .bd-stage { display: flex; align-items: center; gap: 12px; }
 .bd-reel {

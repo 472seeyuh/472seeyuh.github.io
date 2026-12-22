@@ -43,7 +43,7 @@ function load() {
   try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return defaults(); }
 }
 function defaults() {
-  return { on: true, folded: innerWidth < 600, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, pity: 0, levels: {}, picked: {}, names: {} };
+  return { on: true, folded: true, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, pity: 0, levels: {}, picked: {}, names: {} };
 }
 
 export function initBuddy({ toggle }) {
@@ -59,7 +59,7 @@ export function initBuddy({ toggle }) {
   dock.setAttribute('aria-label', 'Buddies');
   dock.innerHTML = `
     <div class="bd-head">
-      <button class="bd-fold" type="button" aria-expanded="true">buddies</button>
+      <button class="bd-fold" type="button" aria-expanded="false">buddies</button>
       <span class="bd-ready"></span>
       <span class="bd-bits" title="bits: sell pets for them, spend them on levels and rolls"></span>
       <span class="bd-count"></span>
