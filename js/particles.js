@@ -13,7 +13,7 @@
 // shape shatters and every particle gets a new home on the next shape.
 
 import { cssColor, onColorChange } from './colors.js';
-import { gt3rs, aventador, zr1, widebody370z } from './cars.js';
+import * as cars from './cars.js';
 import { petPixels } from './pets.js';
 import { readBuddy, nameOf } from './progress.js';
 import { hasCosmetic, onTrips, shownPet } from './trips.js';
@@ -26,6 +26,7 @@ const ARM_ABOVE = 0.85;      // a new shape can break once this share has arrive
 const IN_PLACE = 0.06;       // how close to its home counts as in place (shapes are about 2.5 across)
 const SAMPLE_RUNS = 16, SAMPLE_RUN = 256; // particles measured: 16 runs of 256, spread over all of them
 const SAMPLE_EVERY = 0.08;   // seconds between measurements
+const FRONT = -1.5;          // the angle a car settles to as it forms
 const FOV = (38 * Math.PI) / 180;
 const CAM_Z = 4.4;
 
@@ -103,6 +104,9 @@ const RENDER_VS = `#version 300 es
 precision highp float;
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec4 aVel;
+layout(location = 2) in vec4 aPaint;  // its own color, and how much of it to use
+layout(location = 3) in vec3 aFace;   // which way its surface faces, or zero for none
+uniform vec3 uEye;
 uniform mat4 uMVP;
 uniform float uSize;
 uniform vec3 uColor;
@@ -117,7 +121,14 @@ void main() {
   gl_PointSize = min(uSize * 3.0, uSize * (4.4 / clip.w) * (1.0 + heat * 0.7));
   float near = smoothstep(1.0, 2.4, clip.w);
   float h = smoothstep(0.06, 0.6, heat);
-  vColor = vec4(mix(uColor, uHot, h), uAlpha * (1.0 + h * 0.5) * near);
+  // surfaces turned away are nearly hidden, which is what makes a car look solid
+  float seen = 1.0;
+  if (dot(aFace, aFace) > 0.1) {
+    seen = mix(0.05, 1.0, smoothstep(-0.1, 0.22, dot(normalize(aFace), normalize(uEye - aPos))));
+    seen = mix(seen, 1.0, h);
+  }
+  vec3 color = mix(uColor, aPaint.rgb, aPaint.a);
+  vColor = vec4(mix(color, uHot, h), uAlpha * (1.0 + h * 0.5) * near * seen);
 }`;
 
 const RENDER_FS = `#version 300 es
@@ -313,10 +324,12 @@ const STATUE = { name: 'statue', make: statue };
 const SHAPES = [
   { name: 'icosahedron', make: icosahedron },
   // turntable: leans toward you as it spins, so you always see it from above
-  { name: '911 gt3 rs', make: gt3rs, turntable: true },
-  { name: 'aventador svj', make: aventador, turntable: true },
-  { name: 'corvette c8 zr1', make: zr1, turntable: true },
-  { name: 'widebody 370z', make: widebody370z, turntable: true },
+  { name: '911 gt3 rs 992.2', car: 'gt3rs' },
+  { name: 'aventador svr', car: 'aventador' },
+  { name: 'corvette c8 zr1', car: 'zr1' },
+  { name: 'widebody 370z', car: 'widebody370z' },
+  // painted: colors cover each other instead of adding up, which would turn them white
+  { name: 'amg gt3 kessa', car: 'amggt3', painted: true },
   { name: 'torus knot', make: torusKnot },
   { name: 'tesseract', make: tesseract },
   { name: 'gyroscope', make: gyroscope },
@@ -426,7 +439,20 @@ export function initParticles({ canvas, section, hud }) {
   const homes = buffer(gl, homeData, gl.STATIC_DRAW);
 
   const updVao = [0, 1].map((i) => vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4], [homes, 2, 3]]));
-  const renVao = [0, 1].map((i) => vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4]]));
+  // each particle's color and facing: eight bytes, all zero for a plain shape
+  const plain = new Uint8Array(N * 8);
+  const looks = buffer(gl, plain, gl.STATIC_DRAW);
+  const renVao = [0, 1].map((i) => {
+    const v = vao(gl, [[pos[i], 0, 3], [vel[i], 1, 4]]);
+    gl.bindVertexArray(v);
+    gl.bindBuffer(gl.ARRAY_BUFFER, looks);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 8, 0);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3, 3, gl.BYTE, true, 8, 4);
+    gl.bindVertexArray(null);
+    return v;
+  });
   const tf = [0, 1].map((i) => {
     const t = gl.createTransformFeedback();
     gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, t);
@@ -487,7 +513,27 @@ export function initParticles({ canvas, section, hud }) {
   // ---- the next shape is prepared while idle, so breaking one doesn't stutter
   let nextHomes = null;
   const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 200));
-  const prepNext = () => idle(() => { nextHomes = SHAPES[(shape + 1) % SHAPES.length].make(N); });
+  const build = (s) => (s.car ? cars[s.car] : s.make)(N);
+  // cars take a moment, so a worker builds them; without one, they're built here
+  let worker = null, job = 0;
+  try {
+    worker = new Worker(new URL('./cars.worker.js', import.meta.url), { type: 'module' });
+    worker.onmessage = ({ data: { id, homes: made, look } }) => {
+      if (id !== job) return;          // another shape was asked for since
+      made.look = look;
+      nextHomes = made;
+    };
+    worker.onerror = () => { worker = null; if (!nextHomes) prepNext(); };
+  } catch { worker = null; }
+  function prepNext() {
+    const id = ++job;
+    idle(() => {
+      if (id !== job) return;
+      const next = SHAPES[(shape + 1) % SHAPES.length];
+      if (next.car && worker) worker.postMessage({ id, car: next.car, N });
+      else nextHomes = build(next);
+    });
+  }
   prepNext();
 
   // ---- HUD
@@ -562,18 +608,22 @@ export function initParticles({ canvas, section, hud }) {
 
   // ---- state
   // armed: the shape has assembled, so it can break
-  let armed = false, burst = 0, time = 0, ay = 0.4, turntable = 0, last = performance.now(), running = false, raf = 0;
+  let armed = false, burst = 0, time = 0, ay = 0.4, swing = 0, turntable = 0, last = performance.now(), running = false, raf = 0;
 
   function morph() {
-    if (!nextHomes) nextHomes = SHAPES[(shape + 1) % SHAPES.length].make(N);
+    if (!nextHomes) nextHomes = build(SHAPES[(shape + 1) % SHAPES.length]);
     gl.bindBuffer(gl.ARRAY_BUFFER, homes);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes);
+    gl.bindBuffer(gl.ARRAY_BUFFER, looks);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, nextHomes.look || plain);
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     homeData = nextHomes;
     nextHomes = null;
     dropSample();
     shape = (shape + 1) % SHAPES.length;
     setShapeLabel();
+    // a car swings round as it forms, to show its front corner first
+    if (SHAPES[shape].car) swing = Math.atan2(Math.sin(FRONT - ay), Math.cos(FRONT - ay));
     armed = false;
     burst = 2.2;
     prepNext();
@@ -585,8 +635,10 @@ export function initParticles({ canvas, section, hud }) {
     last = now;
     time += dt;
     if (!reduced) ay += dt * 0.12;
+    const turn = reduced ? swing : swing * (1 - Math.exp(-1.6 * dt));
+    ay += turn; swing -= turn;
     const ax = 0.38 + Math.sin(time * 0.13) * 0.12;
-    turntable += ((SHAPES[shape].turntable ? 1 : 0) - turntable) * (1 - Math.exp(-2.5 * dt));
+    turntable += ((SHAPES[shape].car ? 1 : 0) - turntable) * (1 - Math.exp(-2.5 * dt));
     const R = rotation(ay, ax * (1 - turntable), ax * turntable);
 
     // model matrix (column-major) = translate(offset) * rotate * scale
@@ -658,14 +710,16 @@ export function initParticles({ canvas, section, hud }) {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.enable(gl.BLEND);
-    if (theme.additive) gl.blendFunc(gl.ONE, gl.ONE);
+    const { painted } = SHAPES[shape];
+    if (theme.additive && !painted) gl.blendFunc(gl.ONE, gl.ONE);
     else gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(ren.p);
     gl.uniformMatrix4fv(ren.u.uMVP, false, mvp);
     gl.uniform1f(ren.u.uSize, 1.3 * dpr);
+    gl.uniform3fv(ren.u.uEye, rtv(R, [-offset[0], -offset[1], CAM_Z - offset[2]]).map((c) => c / scale));
     gl.uniform3fv(ren.u.uColor, theme.color);
     gl.uniform3fv(ren.u.uHot, [1, 0.3, 0.1]);
-    gl.uniform1f(ren.u.uAlpha, Math.min(1, theme.alpha * density * countGain));
+    gl.uniform1f(ren.u.uAlpha, Math.min(1, (painted ? 0.5 : theme.alpha) * density * countGain));
     gl.bindVertexArray(renVao[nxt]);
     gl.drawArrays(gl.POINTS, 0, live);
     gl.bindVertexArray(null);
