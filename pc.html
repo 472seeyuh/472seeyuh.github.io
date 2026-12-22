@@ -54,13 +54,21 @@
   </header>
 
   <main id="main">
-    <section class="ex-top" aria-labelledby="pc-title">
+    <!-- EDIT: photos. Put the file in photos/ and add an <li> here; the ring
+         grows to fit. About 1600 px tall is plenty. -->
+    <div class="pc-ring" role="group" aria-label="Photos of the PC. Left and right arrows turn it, space pauses it." tabindex="0">
+      <canvas class="pc-canvas" aria-hidden="true"></canvas>
+      <ul class="pc-photos">
+        <li><img src="photos/cpu.jpg" width="900" height="1600" alt="The Ryzen 7 9800X3D in its socket on the white X870E AORUS PRO ICE motherboard"></li>
+        <li><img src="photos/parts.jpg" width="900" height="1600" alt="The white case open on a wood floor mid-build, with the cooler, fans and glass panel around it"></li>
+      </ul>
+    </div>
+
+    <section class="ex-top pc-top" aria-labelledby="pc-title">
       <p class="idx mono">05 / pc</p>
       <h1 id="pc-title">The PC</h1>
       <p class="hero-sub">Ryzen 7 9800X3D, RTX 5090, 64 GB of memory, 4 TB of storage.</p>
     </section>
-
-    <!-- EDIT: photos can go here -->
 
     <!-- EDIT: one <li> per part -->
     <ol class="pc-parts" aria-label="Parts">

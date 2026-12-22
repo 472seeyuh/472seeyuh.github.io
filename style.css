@@ -609,7 +609,7 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
    and the buddy. The buddy dock is lifted with the old theme's colors
    pinned to it (.wipe-pinned) until the wave arrives. The top bar inverts itself against whatever is under it,
    so it goes on top too. */
-.theme-wiping :is(.cat-canvas, .pend-canvas, .ex-canvas) { z-index: 91; }
+.theme-wiping :is(.cat-canvas, .pend-canvas, .ex-canvas, .pc-canvas) { z-index: 91; }
 .theme-wiping :is(.swarm, .buddy-pet, .buddy-crown, .buddy-aura, .perk-dust, .tier-frame) { z-index: 91; }
 .theme-wiping .wipe-pinned { z-index: 92; }
 .theme-wiping .bar { z-index: 93; }
@@ -846,6 +846,16 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 /* ==========================================================
    PC (pc.html): one row per part
    ========================================================== */
+.pc-ring { position: relative; margin-top: calc(var(--bar-h) + 20px); height: clamp(240px, min(62vh, 74vw), 640px); overflow: hidden; }
+.pc-ring:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.pc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.pc-canvas:active { cursor: grabbing; }
+/* the real <img>s: the ring draws from them, and screen readers read them */
+.pc-photos { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); list-style: none; }
+.is-flat .pc-canvas { display: none; }
+.is-flat .pc-photos { display: flex; gap: 16px; width: 100%; height: 100%; padding: 0 var(--pad); overflow-x: auto; clip-path: none; }
+.is-flat .pc-photos :is(li, img) { width: auto; height: 100%; }
+.pc-top { padding-top: clamp(28px, 4vw, 56px); }
 .pc-parts { margin: 0 var(--pad) clamp(90px, 12vw, 160px); padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
 .pc-part {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 2fr); gap: 14px 24px; align-items: baseline;
