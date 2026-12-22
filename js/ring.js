@@ -1,26 +1,27 @@
 // The turning cylinder of photos at the top of the PC page.
 //
-// Every <img> in the list becomes a curved panel on one cylinder, all the same
-// height and as wide as the photo's own shape makes it. The photos are repeated
-// until the cylinder is SPREAD times as wide as the screen, so its sides are
-// always out of sight. You look at it from slightly above, so the far side
-// shows, dimmed, over the top and through the gaps.
+// Every <img> in the list becomes one curved panel, shown once. The cylinder is
+// always SPREAD times as wide as the screen, so its sides are out of sight, and
+// the photos are enlarged and cropped to fill it between them. The more photos,
+// the less each is cropped. data-focus on an <img> says which part
+// to keep: 0 is its top, 100 its bottom. You look from slightly above, so the far side shows,
+// dimmed, over the top.
 //
 // Drag it and the surface follows your finger; let go and it coasts, then
 // settles back to its slow turn in whichever direction you sent it.
 
-const SPREAD = 1.6;     // how wide it looks, in screen widths
+const SPREAD = 1.35;    // how wide it looks, in screen widths
 const GAP = 0.045;      // between photos; all lengths are in photo heights
 const RISE = 0.56;      // how high up the far rim shows, from the middle
-const DISTANCE = 3.2;   // from your eye to the nearest photo
-const CRUISE = 0.126;   // the slow turn: how far the surface moves in a second
+const DISTANCE = 6;     // from your eye to the nearest photo
+const CRUISE = 0.16;    // the slow turn: how far the surface moves in a second
 const COAST = 1.1;      // seconds for a flick to die down
-const STEPS = 24;       // slices per photo, for the curve
+const STEPS = 96;       // slices per photo, for the curve
 
 const VERT = `#version 300 es
 in vec2 p;                       // 0..1 across, 0..1 down
 uniform float uFrom, uSpan, uR, uTilt;
-uniform vec2 uScale;
+uniform vec2 uScale; uniform vec4 uCrop;  // uCrop: left, top, width, height
 out vec2 uv; out float facing;
 void main() {
   float a = uFrom + p.x * uSpan, c = cos(uTilt), s = sin(uTilt);
@@ -28,7 +29,7 @@ void main() {
   float y = q.y * c - q.z * s + uR * s - 0.05, z = q.y * s + q.z * c;
   float depth = uR + ${DISTANCE.toFixed(2)} - z;
   gl_Position = vec4(vec2(q.x, y) * uScale * ${DISTANCE.toFixed(2)}, 0.0, depth);
-  uv = p; facing = cos(a);
+  uv = uCrop.xy + p * uCrop.zw; facing = cos(a);
 }`;
 const FRAG = `#version 300 es
 precision highp float;
@@ -57,7 +58,7 @@ export function initRing(el) {
     gl.attachShader(prog, s);
   }
   gl.linkProgram(prog); gl.useProgram(prog);
-  const U = Object.fromEntries(['uFrom', 'uSpan', 'uR', 'uTilt', 'uScale', 'uShow'].map((n) => [n, gl.getUniformLocation(prog, n)]));
+  const U = Object.fromEntries(['uFrom', 'uSpan', 'uR', 'uTilt', 'uScale', 'uCrop', 'uShow'].map((n) => [n, gl.getUniformLocation(prog, n)]));
 
   const strip = [];
   for (let i = 0; i <= STEPS; i++) strip.push(i / STEPS, 0, i / STEPS, 1);
@@ -70,27 +71,35 @@ export function initRing(el) {
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
 
-  // the width and height in the HTML set each panel's shape, so the ring is
-  // the right size before any photo has loaded
+  // the width and height in the HTML are each photo's own shape, so the ring is
+  // laid out before any of them has loaded
   const photos = imgs.map((img) => ({
     img, tex: null, since: 0,
+    focus: (Number(img.dataset.focus) || 50) / 100,
     w: (Number(img.getAttribute('width')) || 9) / (Number(img.getAttribute('height')) || 16),
   }));
-  const once = photos.reduce((sum, p) => sum + p.w + GAP, 0);
+  // turn: how far the surface has moved, so a wider cylinder doesn't spin faster
+  let turn = 0, target = null;
   let panels = [], around = 0, R = 1, tilt = 0;
   // half: how far it has to reach either side of the middle
   const build = (half) => {
     // A cylinder of radius R, seen from DISTANCE away, looks this wide either side:
     // half = D R / sqrt(D^2 + 2 D R). This is that, solved for R.
-    const D = DISTANCE, h2 = half * half, need = (h2 + Math.sqrt(h2 * h2 + h2 * D * D)) / D;
-    const rounds = Math.max(1, Math.ceil((2 * Math.PI * need) / once));
-    if (around === rounds * once) return;
-    around = rounds * once; R = around / (2 * Math.PI);
+    const D = DISTANCE, h2 = half * half, need = 2 * Math.PI * (h2 + Math.sqrt(h2 * h2 + h2 * D * D)) / D;
+    const whole = photos.reduce((sum, p) => sum + p.w, 0), gaps = GAP * photos.length;
+    const was = around, stretch = Math.max(1, (need - gaps) / whole);
+    around = whole * stretch + gaps; R = around / (2 * Math.PI);
     // the bigger it is, the less you look down on it, to keep the far rim in view
-    tilt = Math.asin((RISE * (2 * R + D) / D - 0.45) / (2 * R));
-    panels = [];
-    let at = -photos[0].w / 2;  // the first photo starts out facing you
-    for (let i = 0; i < rounds; i++) for (const photo of photos) { panels.push({ photo, at }); at += photo.w + GAP; }
+    tilt = Math.asin(Math.min(0.4, (RISE * (2 * R + D) / D - 0.45) / (2 * R)));
+    let at = -photos[0].w * stretch / 2;  // the first photo starts out facing you
+    panels = photos.map((photo) => {
+      const w = photo.w * stretch, tall = 1 / stretch;  // tall: how much of its height is left
+      const top = Math.min(1 - tall, Math.max(0, photo.focus - tall / 2));
+      const p = { photo, at, w, crop: [0, top, 1, tall] };
+      at += w + GAP;
+      return p;
+    });
+    if (was) { turn *= around / was; if (target !== null) target *= around / was; }
   };
 
   for (const photo of photos) {
@@ -125,9 +134,8 @@ export function initRing(el) {
   resize();
 
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  // turn: how far the surface has moved, so a wider cylinder doesn't spin faster
-  let turn = 0, speed = still.matches ? 0 : -CRUISE, way = -1;
-  let paused = false, target = null, drag = null;
+  let speed = still.matches ? 0 : -CRUISE, way = -1;
+  let paused = false, drag = null;
 
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button) return;
@@ -162,7 +170,7 @@ export function initRing(el) {
     let best = null;
     for (const p of panels) {
       // how far the ring has to turn, in this direction, to face this photo
-      let d = (-(p.at + p.photo.w / 2) - now) * -dir;
+      let d = (-(p.at + p.w / 2) - now) * -dir;
       d = ((d % full) + full) % full;
       if (d > 0.02 && d < full - 0.02 && (best === null || d < best)) best = d;
     }
@@ -187,7 +195,8 @@ export function initRing(el) {
       for (const p of panels) {
         if (!p.photo.tex) continue;
         gl.bindTexture(gl.TEXTURE_2D, p.photo.tex);
-        gl.uniform1f(U.uFrom, (p.at + (turn % around)) / R); gl.uniform1f(U.uSpan, p.photo.w / R);
+        gl.uniform1f(U.uFrom, (p.at + (turn % around)) / R); gl.uniform1f(U.uSpan, p.w / R);
+        gl.uniform4f(U.uCrop, ...p.crop);
         gl.uniform1f(U.uShow, Math.min(1, (now - p.photo.since) / 500));
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, (STEPS + 1) * 2);
       }

@@ -923,7 +923,7 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 /* ==========================================================
    PC (pc.html): one row per part
    ========================================================== */
-.pc-ring { position: relative; margin-top: calc(var(--bar-h) + 20px); height: clamp(240px, min(62vh, 96vw), 640px); overflow: hidden; }
+.pc-ring { position: relative; margin-top: calc(var(--bar-h) + 20px); height: clamp(240px, min(66vh, 110vw), 900px); overflow: hidden; }
 .pc-ring:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .pc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .pc-canvas:active { cursor: grabbing; }
