@@ -20,6 +20,7 @@ import { readBuddy, nameOf } from './progress.js';
 import { hasCosmetic, onTrips, shownPet } from './trips.js';
 
 export const COUNT = 150000;     // live particles to start with
+const PHONE_COUNT = 90000;       // and on a phone, where the shape covers less than half the area
 export const MAX_COUNT = 300000; // buffers are sized for this many
 export const MIN_COUNT = 5000;
 const BREAK_BELOW = 0.35;     // the shape breaks when fewer than this share of particles are in place
@@ -429,8 +430,10 @@ export function initParticles({ canvas, section, hud }) {
   }
 
   const N = MAX_COUNT;  // buffer size; only the first `live` particles are simulated and drawn
-  let live = COUNT;
-  let countGain = 1;     // fewer particles draw brighter, more draw dimmer
+  const gainFor = (n) => Math.min(3, Math.max(0.6, Math.sqrt(COUNT / n)));  // fewer particles draw brighter, more draw dimmer
+  let live = Math.min(innerWidth, innerHeight) <= 520 ? PHONE_COUNT : COUNT;
+  let countGain = gainFor(live);
+  hud.count.textContent = live.toLocaleString('en-US');
 
   // start as a cloud of dust, already hot, so the shape assembles on load
   const start = new Float32Array(N * 3);
@@ -534,7 +537,7 @@ export function initParticles({ canvas, section, hud }) {
   // cars take a moment, so a worker builds them; without one, they're built here
   let worker = null, job = 0;
   try {
-    worker = new Worker(new URL('./cars.worker.js', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL(`./cars.worker.js${new URL(import.meta.url).search}`, import.meta.url), { type: 'module' });
     worker.onmessage = ({ data: { id, homes: made, faces: facing } }) => {
       made.faces = facing;
       ready(id, made);
@@ -643,6 +646,19 @@ export function initParticles({ canvas, section, hud }) {
     pointer.x = e.clientX - r.left; pointer.y = e.clientY - r.top; pointer.inside = true;
   });
   section.addEventListener('pointerleave', () => { pointer.inside = false; pointer.world = null; });
+  // Fingers: a swipe that starts on the shape pushes particles, whichever way it
+  // goes; one that starts beside it scrolls the page. It's the move that's
+  // cancelled, not the touch, so taps still count as clicks (they close menus).
+  const onShape = ({ clientX, clientY }) => {
+    const r = canvas.getBoundingClientRect(), unit = H / 2 / (Math.tan(FOV / 2) * CAM_Z);  // px per world unit
+    const dx = clientX - r.left - (W / 2 + offset[0] * unit), dy = clientY - r.top - (H / 2 - offset[1] * unit);
+    return Math.hypot(dx, dy) < 1.25 * scale * unit;
+  };
+  let pushing = false;
+  canvas.addEventListener('touchstart', (e) => { pushing = e.touches.length === 1 && onShape(e.touches[0]); }, { passive: true });
+  canvas.addEventListener('touchmove', (e) => {
+    if (pushing && e.touches.length === 1 && e.cancelable) e.preventDefault();
+  }, { passive: false });
 
   // ---- state
   // formedAt: when the shape on screen started to form
@@ -789,12 +805,13 @@ export function initParticles({ canvas, section, hud }) {
       try { if (skip.size) localStorage.setItem(KEY, JSON.stringify([...skip])); else localStorage.removeItem(KEY); } catch {}
       refresh();
     },
+    get count() { return live; },
     setCount(n) {
       const was = live;
       live = Math.round(Math.min(MAX_COUNT, Math.max(MIN_COUNT, n)));
       if (live > was) formedAt = time;   // new arrivals aren't damage: wait for them
       dropSample();
-      countGain = Math.min(3, Math.max(0.6, Math.sqrt(COUNT / live)));
+      countGain = gainFor(live);
       hud.count.textContent = live.toLocaleString('en-US');
     },
   };

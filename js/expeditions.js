@@ -10,6 +10,7 @@
 
 import { initTheme, whenWaveReaches } from './theme.js';
 import { initSky } from './sky.js';
+import { initMenu } from './menu.js';
 import { initTint } from './tint.js';
 import { PETS, paintPet, petPixels } from './pets.js';
 import { readBuddy, levelOf, nameOf } from './progress.js';
@@ -34,6 +35,7 @@ function safely(name, fn) {
 $('.year').textContent = new Date().getFullYear();
 safely('theme', initTheme);
 safely('sky', initSky);
+safely('menu', initMenu);
 const tintOk = safely('tint', () => { initTint({ button: $('.tint-toggle') }); return true; });
 if (!tintOk) $('.tint-toggle').hidden = true;
 

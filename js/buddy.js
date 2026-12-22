@@ -586,10 +586,18 @@ export function initBuddy({ toggle }) {
   toggle.addEventListener('click', () => { state.on = !state.on; save(); render(); });
 
   // ---- wandering
-  const home = () => ({
-    x: Math.max(8, (dock.hidden ? innerWidth : dock.getBoundingClientRect().left) - SIZE - 16),
-    y: innerHeight - SIZE - 14,
-  });
+  // home is beside the panel, or on top of it where there's no room beside it
+  const home = () => {
+    const r = dock.hidden ? null : dock.getBoundingClientRect();
+    const beside = (r ? r.left : innerWidth) - SIZE - 16;
+    if (!r || beside >= 8) return { x: beside, y: innerHeight - SIZE - 14 };
+    return { x: r.right - SIZE - 10, y: Math.max(60, r.top - SIZE - 4) };
+  };
+  const behindDock = () => {
+    if (dock.hidden) return false;
+    const r = dock.getBoundingClientRect();
+    return x < r.right && x + SIZE > r.left && y + SIZE > r.top + 6 && r.left < SIZE + 24;
+  };
   let x = 0, y = 0, tx = 0, ty = 0, dir = 1, mode = 'rest', until = 0, jump = 0, placed = false;
   let lvupTimer = 0;
   let running = false, last = 0;
@@ -635,7 +643,8 @@ export function initBuddy({ toggle }) {
     if (mode === 'rest' && now > until && !reduced) {
       // off somewhere: usually a random spot on screen, sometimes back home
       if (Math.random() < 0.3) ({ x: tx, y: ty } = home());
-      else { tx = rand(16, innerWidth - SIZE - 16); ty = rand(70, innerHeight - SIZE - 14); }
+      else { tx = rand(16, innerWidth - SIZE - 16); ty = rand(70, innerHeight - SIZE - 14);
+        const h = home(); if (h.y < innerHeight - SIZE - 14) ty = Math.max(60, Math.min(ty, h.y)); }
       mode = 'walk';
     }
     if (mode === 'walk') {
@@ -788,6 +797,8 @@ export function initBuddy({ toggle }) {
   pet.addEventListener('pointerup', letGo);
   pet.addEventListener('pointercancel', letGo);
   addEventListener('resize', () => { if (mode === 'rest') ({ x, y } = home()); });
+  // on a phone the panel opens over where it was resting: it hops back on top
+  new ResizeObserver(() => { if (placed && mode !== 'held' && behindDock()) { ({ x, y } = home()); mode = 'rest'; } }).observe(dock);
 
   collectBits();
   render();

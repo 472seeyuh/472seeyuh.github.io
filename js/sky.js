@@ -110,6 +110,11 @@ export function initSky() {
     palette[theme] = theme === 'dark'
       ? { bg: mix(base, NIGHT, 0.55), fg, accent }
       : { bg: mix(base, DAY, 0.62), fg, accent, cloud: [255, 255, 255], shade: mix(mix(base, DAY, 0.62), [150, 170, 190], 0.18) };
+    // the page behind the canvas gets the same color: a phone shows it above
+    // and below, around its own bars. (Only when it changes: onColorChange
+    // watches this style.)
+    const sky = `rgb(${palette[theme].bg.map(Math.round).join(', ')})`, style = document.documentElement.style;
+    if (style.getPropertyValue('--sky') !== sky) style.setProperty('--sky', sky);
     return theme;
   }
 

@@ -8,6 +8,7 @@ import { initBuddy } from './buddy.js';
 import { initTint } from './tint.js';
 import { initPerks } from './perks.js';
 import { initSky } from './sky.js';
+import { initMenu } from './menu.js';
 import { slider } from './slider.js';
 import { activeCosmetics, onTrips } from './trips.js';
 
@@ -23,6 +24,7 @@ $('.year').textContent = new Date().getFullYear();
 
 safely('theme', initTheme);
 safely('sky', initSky);
+safely('menu', initMenu);
 // finds from expeditions: the CSS ones read this; the rest listen for changes themselves
 const flagCosmetics = () => { document.documentElement.dataset.cosmetics = activeCosmetics().join(' '); };
 safely('cosmetics', () => { flagCosmetics(); onTrips(flagCosmetics); });
@@ -38,6 +40,7 @@ const particles = safely('particles', () => initParticles({
 }));
 if (particles) {
   safely('particle slider', () => slider($('.slider[name="particles"]'), {
+    value: particles.count,
     format: (v) => (+v).toLocaleString('en-US'),
     onInput: (v) => particles.setCount(+v),
   }));

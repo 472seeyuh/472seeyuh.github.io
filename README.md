@@ -18,6 +18,7 @@ A futurist, minimal one-page site in plain HTML, CSS and JavaScript (ES modules)
 | Sky | `js/sky.js` | Behind the whole page. Dark: a night sky of stars (a few tinted blue or warm, a denser faint band like the Milky Way), bright ones twinkling, and a shooting star every 5 to 14 seconds. Light: a pale blue day sky with flat white clouds drifting, and every 9 to 22 seconds a plane drawing a contrail that widens and fades. Both drift slightly as you scroll. During the theme wipe the old sky stays wherever the wave hasn't reached. Still with reduce motion. |
 | Expeditions | `expeditions.html`, `js/expeditions.js`, `js/trips.js` | A second page, linked from the top bar and the buddy panel. Send up to three buddies into the sky (low clouds 2m, high winds 8m, the moon 20m, deep sky 45m); a map shows how high each one is, and trips keep going with the page closed. A buddy that's away leaves the home page until it's back. Each returns with one of ten finds that change the home page: a pixel moon, rainbow comet tails, meteor showers and your buddy as a constellation at night; a hot-air balloon and a pixel rainbow by day; star-shaped slider knobs; agents named after your buddies; the cat box full of buddies; and a statue of your buddy as a particle shape. Farther trips find rarer things, rarer and higher-level buddies are luckier, and a repeat is traded for bits. Finds can be switched on and off. Rules and odds are at the top of `js/trips.js`. |
 | PC | `pc.html`, `js/pc.js` | The parts in the PC, linked from the top bar and the contact links. Plain HTML, one `<li>` per part. |
+| Phone menu | `js/menu.js` | On small screens the top bar's links move into a full-screen menu, made from the same `<nav>` in the HTML. The buddy switch sits there too. |
 | Photo ring | `js/ring.js`, `photos/` | The turning cylinder of photos on the PC page. Drag to spin it, arrow keys step through it, space pauses it. To add a photo, put it in `photos/` and add an `<li>` in `pc.html`. |
 | Liquid theme wipe | `js/theme.js` | Switching light/dark spreads the new theme across the page like spilled liquid, starting from where you clicked. The page keeps running and responding while it spreads, and nothing changes color until the liquid reaches it: the cats, pendulums, buddy and agent cursors are kept out of the effect, and the buddy panel holds its old colors until the wave arrives. If you add something colorful of your own (images, emoji), add its selector to the `.theme-wiping` rules in `style.css` so it isn't tinted early. |
 
@@ -50,10 +51,18 @@ Things you can tune:
 ES modules need a server (opening the file directly won't work):
 
 ```bash
-python3 -m http.server 8000
+python3 tools/serve.py
 ```
 
-Then open http://localhost:8000.
+Then open http://localhost:8765.
+
+## Before you commit
+
+```bash
+python3 tools/stamp.py
+```
+
+This gives the scripts and styles a new version in every page, so visitors never get the new page with an old saved script. Run it after any change to `style.css` or `js/`.
 
 ## Browser support
 

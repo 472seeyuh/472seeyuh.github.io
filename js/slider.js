@@ -7,7 +7,7 @@
 // the motion, stretches with speed, and overshoots before settling.
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const THUMB = 12;  // px, matches the thumb width in style.css
+const THUMB = matchMedia('(pointer: coarse)').matches ? 20 : 12;  // px, matches the thumb width in style.css
 
 export function slider(input, { value, format, onInput }) {
   if (value != null) input.value = value;

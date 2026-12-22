@@ -2,6 +2,7 @@
 // photos and what every page shares: the theme, the sky and the tint menu.
 import { initTheme } from './theme.js';
 import { initSky } from './sky.js';
+import { initMenu } from './menu.js';
 import { initTint } from './tint.js';
 import { initRing } from './ring.js';
 
@@ -13,9 +14,9 @@ function safely(name, fn) {
 $('.year').textContent = new Date().getFullYear();
 safely('theme', initTheme);
 safely('sky', initSky);
+safely('menu', initMenu);
 const tintOk = safely('tint', () => { initTint({ button: $('.tint-toggle') }); return true; });
 if (!tintOk) $('.tint-toggle').hidden = true;
 
-// no WebGL: the photos stay a plain row you can scroll
-const ring = $('.pc-ring');
-if (!safely('ring', () => initRing(ring))) ring.classList.add('is-flat');
+// if it can't start (no WebGL, say), the photos stay a plain row you can scroll
+safely('ring', () => initRing($('.pc-ring')));

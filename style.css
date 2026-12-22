@@ -5,7 +5,7 @@
    machine readout. No gradients, no glows, no rounded cards.
    ========================================================== */
 :root {
-  --font: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  --font: "Instrument Sans", "Helvetica Neue", Arial, ui-monospace, Menlo, sans-serif;  /* the monospace has the ↗, which iPhones would draw as an emoji */
   --mono: "Martian Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --accent: #ff4d1a;
   --pad: clamp(18px, 3.2vw, 44px);
@@ -64,7 +64,7 @@
 /* ---------- Base ---------- */
 .sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--bg); scroll-behavior: smooth; }
+html { background: var(--sky, var(--bg)); scroll-behavior: smooth; }
 body {
   position: relative;
   margin: 0;
@@ -111,6 +111,7 @@ p, h1, h2, dl, dd { margin: 0; }
   transition: transform 0.5s var(--ease);
 }
 .theme-toggle:hover .theme-dot { transform: rotate(180deg); }
+.bar .menu-toggle { display: none; }
 .tint-toggle::after { content: "▾"; opacity: 0.6; }
 .tint-toggle[aria-expanded="true"]::after { content: "▴"; }
 .bar .tint-toggle { gap: 6px; }
@@ -138,6 +139,33 @@ html:not(.js) .tint-toggle { display: none; }
 .tm-sw { width: 10px; height: 10px; border: 1px solid var(--line-strong); background: var(--sw, transparent); }
 .tm-note { color: var(--dim); }
 .tm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* the small-screen menu (js/menu.js): over everything but the bar */
+.site-menu {
+  position: fixed; inset: 0; z-index: 62;
+  display: flex; flex-direction: column;
+  padding: calc(var(--bar-h) + 20px) var(--pad) calc(24px + env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain;
+  background: var(--sky, var(--bg));
+}
+.site-menu[hidden] { display: none; }
+.site-menu a {
+  display: flex; align-items: baseline; gap: 18px;
+  padding: clamp(10px, 2vh, 18px) 0;
+  border-bottom: 1px solid var(--line);
+  font-size: clamp(1.6rem, min(9.5vw, 6vh), 3rem); line-height: 1.1; letter-spacing: -0.045em;
+  text-decoration: none;
+}
+.site-menu a span { width: 2.4em; color: var(--dim); font: 400 12px/1 var(--mono); letter-spacing: 0; }
+.site-menu a[aria-current] { color: var(--accent); }
+.site-menu button {
+  align-self: flex-start; min-height: 44px; margin-top: 14px; padding: 0;
+  border: 0; background: none; color: var(--fg); cursor: pointer;
+}
+.site-menu button[hidden] { display: none; }
+.menu-open { overflow: hidden; }
+.menu-open .bar { z-index: 63; }
+.menu-open .tint-menu { z-index: 64; }
 
 /* ---------- Hero ---------- */
 .hero { position: relative; height: 100vh; height: 100svh; min-height: 600px; overflow: hidden; }
@@ -624,6 +652,7 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 @media (max-width: 860px) {
   .bar { grid-template-columns: 1fr auto; }
   .bar-nav { display: none; }
+  .bar .menu-toggle { display: inline-flex; }
   .hero-copy { max-width: none; right: var(--pad); }
   .hud { top: calc(var(--bar-h) + 28px); bottom: auto; left: var(--pad); right: auto; width: min(280px, calc(100% - 2 * var(--pad))); }
   .hud .shape-menu { bottom: auto; top: calc(100% + 8px); z-index: 1; }
@@ -643,7 +672,55 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
   .bar { column-gap: 12px; }
   .bar-name { white-space: nowrap; }
   .bar-tools { gap: 10px; }
-  .tint-name, .theme-label { display: none; }
+  .tint-name, .theme-label, .bar .buddy-toggle { display: none; }
+  .mono { font-size: 12.5px; }
+  .bd-odds, .bd-buy, .bd-pity, .bd-next, .bd-msg, .bd-oddsbox, .hud .shape-menu { font-size: 11.5px; }
+  /* the open buddy panel gets the whole width, and scrolls if it's too tall */
+  .buddy-dock:not(.is-folded) { width: calc(100vw - 2 * var(--pad)); }
+  .bd-grid { grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  /* one slider a row, all the way across */
+  .catbox-meta .knob { flex: 1 0 100%; }
+  .catbox-meta .knob > span:first-child { flex: none; width: 10ch; }
+  .catbox-meta .slider { flex: 1; min-width: 0; width: auto; }
+  .catbox-meta .knob b, .pend-meta .pend-apart { min-width: 8ch; text-align: right; }
+  /* room to read the footer above the closed buddy panel */
+  body:has(.buddy-dock:not([hidden])) .foot { padding-bottom: 92px; }
+}
+/* a phone on its side */
+@media (max-height: 520px) and (max-width: 1000px) {
+  .hero { min-height: 0; }
+  .hud > div:not(.hud-pick) { display: none; }
+  .hero-copy { bottom: 28px; }
+  .hero-copy h1 { margin-bottom: 14px; font-size: clamp(3rem, 20vh, 5.5rem); }
+}
+@media (max-width: 860px), (max-height: 520px) {
+  .bd-body { max-height: calc(100vh - var(--bar-h) - 150px); max-height: calc(100svh - var(--bar-h) - 80px); overflow-y: auto; overscroll-behavior: contain; }
+}
+/* fingers need about 44px to hit */
+@media (pointer: coarse) {
+  .bar button, .bar-name { min-height: 44px; }
+  .bar-name { display: inline-flex; align-items: center; }
+  .bar .theme-toggle { min-width: 32px; justify-content: center; }
+  .tint-menu [role="option"] { min-height: 40px; }
+  .slider { height: 44px; touch-action: pan-y; }
+  .slider::-webkit-slider-thumb { width: 20px; height: 20px; margin-top: -9.5px; }
+  .slider::-moz-range-thumb { width: 20px; height: 20px; }
+  .catbox-meta { row-gap: 0; }
+  .links { gap: 8px 28px; margin-top: 36px; }
+  .links a, .foot a { display: inline-block; padding: 12px 0; }
+  .foot { align-items: center; }
+  .p-links { gap: 0 24px; margin-top: 0; }
+  .p-links a { padding: 10px 0; }
+  .bd-head { position: relative; height: 44px; }
+  .bd-fold::before { content: ""; position: absolute; inset: 0; }
+  .bd-roll, .bd-act { min-height: 44px; align-items: center; }
+  .bd-buy { align-items: center; row-gap: 0; }
+  .bd-buy button, .bd-rename:not([hidden]), .bd-trips { display: inline-block; padding: 9px 0; }
+  .bd-help { position: relative; }
+  .bd-help::before { content: ""; position: absolute; inset: -14px; }
+  .ex-dests button, .ex-acts button, .ex-switch, .ex-go { min-height: 44px; align-items: center; }
+  /* an iPhone zooms the page in when it focuses anything smaller than 16px */
+  .bd-name-input, .bd-lv, .ex-field select { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -846,15 +923,21 @@ html.buddy-dragging, html.buddy-dragging * { cursor: grabbing !important; user-s
 /* ==========================================================
    PC (pc.html): one row per part
    ========================================================== */
-.pc-ring { position: relative; margin-top: calc(var(--bar-h) + 20px); height: clamp(240px, min(62vh, 74vw), 640px); overflow: hidden; }
+.pc-ring { position: relative; margin-top: calc(var(--bar-h) + 20px); height: clamp(240px, min(62vh, 96vw), 640px); overflow: hidden; }
 .pc-ring:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .pc-canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
 .pc-canvas:active { cursor: grabbing; }
-/* the real <img>s: the ring draws from them, and screen readers read them */
-.pc-photos { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); list-style: none; }
-.is-flat .pc-canvas { display: none; }
-.is-flat .pc-photos { display: flex; gap: 16px; width: 100%; height: 100%; padding: 0 var(--pad); overflow-x: auto; clip-path: none; }
-.is-flat .pc-photos :is(li, img) { width: auto; height: 100%; }
+/* the real <img>s, as a plain row. The ring draws from them and hides them
+   (.is-live), leaving them for screen readers. If it hasn't started after a
+   moment, for whatever reason, the row fades in, so the space is never empty. */
+.pc-photos {
+  display: flex; gap: 16px; height: 100%; margin: 0; padding: 0 var(--pad); list-style: none; overflow-x: auto;
+  animation: pc-row 0.4s 1.5s both;
+}
+.pc-photos :is(li, img) { flex: none; width: auto; height: 100%; }
+@keyframes pc-row { from { opacity: 0; } }
+.is-live .pc-photos { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); animation: none; }
+.pc-ring:not(.is-live) .pc-canvas { pointer-events: none; }
 .pc-top { padding-top: clamp(28px, 4vw, 56px); }
 .pc-parts { margin: 0 var(--pad) clamp(90px, 12vw, 160px); padding: 0; list-style: none; border-top: 1px solid var(--line-strong); }
 .pc-part {
