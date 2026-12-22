@@ -19,13 +19,20 @@ export const RARITIES = [
   { id: 'legendary', res: 32, free: 1, special: 5 },
   // the secret 21st buddy: never in the normal odds (see SECRET below)
   { id: 'secret', res: 36, free: 0, special: 0 },
+  // one of a kind: also never in the normal odds (see YOU below)
+  { id: 'unique', res: 40, free: 0, special: 0 },
 ];
 
 // The rainbow dragon is a secret: it isn't in the collection, the tint menu
 // or the roll reel until you have it. A special roll has a small chance of
 // it, and so does a trip to deep sky (js/trips.js).
 export const SECRET = { id: 'rainbowdragon', special: 0.005, deepSky: 0.025 };
-export const isSecret = (p) => p.rarity === 'secret';
+// You: the rarest of all, and there's only one. Once you have it, it can't be
+// rolled again or sold. Nothing on the site may hint at it before then: no
+// cell, no count, no odds, not even after the dragon is found.
+export const YOU = { id: 'you', special: 0.001 };
+// left out of everything until owned
+export const isSecret = (p) => p.rarity === 'secret' || p.rarity === 'unique';
 
 // ---- shapes (coordinates and sizes as fractions of the sprite)
 const E = (cx, cy, rx, ry, c, flat) => ({ t: 'e', cx, cy, rx, ry, c, flat });
@@ -434,6 +441,21 @@ export const PETS = [
       EYE(0.78, 0.23),
     ],
   },
+
+  // ================= unique: 40×40, a dark figure with a question mark for a face: it could be anyone
+  {
+    id: 'you', name: 'You', rarity: 'unique', tint: '#9aa3b8', rim: '#7d86a3',
+    shapes: [
+      M(R(0.36, 0.8, 0.11, 0.14, '#1b1e2b')),
+      M(E(0.39, 0.95, 0.08, 0.035, '#1b1e2b')),
+      M(L(0.34, 0.68, 0.25, 0.84, 0.09, '#1b1e2b')),
+      E(0.5, 0.73, 0.19, 0.16, '#1b1e2b'),
+      E(0.5, 0.33, 0.3, 0.3, '#232738'),
+      // the question mark, in 2-pixel blocks
+      ...['.###.', '#...#', '....#', '...#.', '..#..', '.....', '..#..'].flatMap((row, y) =>
+        [...row].flatMap((c, x) => (c === '#' ? [{ ...R((15 + x * 2) / 40, (6 + y * 2) / 40, 0.05, 0.05, '#f2f4ff', FLAT), mark: y }] : []))),
+    ],
+  },
 ].map((p) => ({ ...p, shapes: p.shapes.flat() }));
 
 // ---- pixels
@@ -506,7 +528,9 @@ export function petPixels(pet) {
       if (filled(i)) continue;
       const n = [x > 0 && i - 1, x < S - 1 && i + 1, y > 0 && i - S, y < S - 1 && i + S].find((j) => j !== false && filled(j));
       if (n === undefined) continue;
-      out[i * 4] = px[n * 4] * 0.35; out[i * 4 + 1] = px[n * 4 + 1] * 0.35; out[i * 4 + 2] = px[n * 4 + 2] * 0.35; out[i * 4 + 3] = 255;
+      // (or its rim color, for one too dark to see against the night sky)
+      const c = pet.rim ? hex(pet.rim) : [0, 1, 2].map((k) => px[n * 4 + k] * 0.35);
+      out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = 255;
     }
   }
   const result = { size: S, data: out };

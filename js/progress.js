@@ -10,7 +10,7 @@ import { PETS } from './pets.js';
 export const MAX_LEVEL = 5;
 
 // what one copy of a pet sells for
-export const SELL = { common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200, secret: 500 };
+export const SELL = { common: 5, uncommon: 12, rare: 30, epic: 75, legendary: 200, secret: 500 };   // You (js/pets.js) can't be sold
 
 // what a roll costs in bits, any time, on top of the free ones
 export const BUY = { free: 20, special: 50 };

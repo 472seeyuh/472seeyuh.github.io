@@ -11,6 +11,7 @@
 import { initTheme, whenWaveReaches } from './theme.js';
 import { initSky } from './sky.js';
 import { initMenu } from './menu.js';
+import { initBuddy } from './buddy.js';
 import { initTint } from './tint.js';
 import { PETS, paintPet, petPixels } from './pets.js';
 import { readBuddy, levelOf, nameOf } from './progress.js';
@@ -36,6 +37,8 @@ $('.year').textContent = new Date().getFullYear();
 safely('theme', initTheme);
 safely('sky', initSky);
 safely('menu', initMenu);
+const buddyOk = safely('buddy', () => { initBuddy({ toggle: $('.buddy-toggle') }); return true; });
+if (!buddyOk) $('.buddy-toggle').hidden = true;
 const tintOk = safely('tint', () => { initTint({ button: $('.tint-toggle') }); return true; });
 if (!tintOk) $('.tint-toggle').hidden = true;
 
@@ -77,7 +80,7 @@ function ownedPets() { return PETS.filter((p) => (buddy.owned || {})[p.id] > 0);
 function renderCrew() {
   const pets = ownedPets();
   if (!pets.length) {
-    crew.innerHTML = `<p class="ex-empty">You need a buddy first. <a href="index.html">Roll one on the home page</a>, then come back.</p>`;
+    crew.innerHTML = `<p class="ex-empty">You need a buddy first. Roll one in the buddies panel, at the bottom of the screen.</p>`;
     return;
   }
   const away = busyIds();
@@ -95,7 +98,7 @@ function renderCrew() {
       const free = pets.filter((p) => !away.has(p.id));
       const ch = choice[i];
       if (!free.some((p) => p.id === ch.pet)) {
-        // default to a buddy no other slot has picked, your home-page buddy first
+        // default to a buddy no other slot has picked, your current buddy first
         const taken = new Set(choice.filter((c, k) => k !== i && !trips.slots[k]).map((c) => c.pet));
         const pref = free.find((p) => p.id === buddy.active && !taken.has(p.id)) || free.find((p) => !taken.has(p.id)) || free[0];
         ch.pet = pref ? pref.id : null;
@@ -147,7 +150,7 @@ function renderCrew() {
           <b>${c.name}</b>
           <p class="ex-about">${c.about}</p>
         </div>
-        ${s.stowaway && byId[s.stowaway] ? `<div class="ex-got ex-stow r-${byId[s.stowaway].rarity}"><p class="mono"><span class="ex-r">${byId[s.stowaway].rarity}</span> · followed it home</p><div class="ex-who"><canvas class="ex-sprite ex-stow-sprite" aria-hidden="true"></canvas><div><b>${esc(byId[s.stowaway].name)}</b><span class="mono ex-where">waiting for you on the home page</span></div></div></div>` : ''}
+        ${s.stowaway && byId[s.stowaway] ? `<div class="ex-got ex-stow r-${byId[s.stowaway].rarity}"><p class="mono"><span class="ex-r">${byId[s.stowaway].rarity}</span> · followed it home</p><div class="ex-who"><canvas class="ex-sprite ex-stow-sprite" aria-hidden="true"></canvas><div><b>${esc(byId[s.stowaway].name)}</b><span class="mono ex-where">now one of your buddies</span></div></div></div>` : ''}
         <div class="ex-acts mono">
           <button type="button" class="ex-again">send again · ${mins(d.time)}</button>
           <button type="button" class="ex-done">done</button>
@@ -254,6 +257,9 @@ function renderAll() {
 onTrips(renderAll);
 // the collection can change in another tab (a new buddy, a level up, a sale)
 addEventListener('storage', (e) => { if (e.key === 'buddy') renderAll(); });
+// or in the panel on this page. Afterwards, not during: opening a find pays
+// bits into the panel halfway through
+document.addEventListener('buddy:change', () => queueMicrotask(renderAll));
 
 // ---- the map
 const box = $('.ex-map');

@@ -572,6 +572,24 @@ html:not(.js) .buddy-toggle { display: none; }
 .hit-rare { --r: #4d8dff; }
 .hit-epic { --r: #ff5ca8; }
 .hit-legendary { --r: #ffb800; }
+/* one of a kind */
+.r-unique, .hit-unique { --r: var(--fg); }
+.cutscene { position: fixed; inset: 0; z-index: 96; outline: none; cursor: default; touch-action: none; }
+.cs-bg { position: absolute; inset: 0; background: var(--bg); opacity: 0; transition: opacity 0.7s; }
+.cs-figure {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  image-rendering: pixelated; opacity: 0; transition: opacity 0.7s;
+}
+.cs-line { position: absolute; left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; opacity: 0; transition: opacity 0.4s; }
+.cs-line span::after {
+  content: ""; display: inline-block; width: 2px; height: 1.15em; margin-left: 3px;
+  vertical-align: -0.2em; background: var(--fg); animation: caret 1.06s step-end infinite;
+}
+.cutscene.is-on :is(.cs-bg, .cs-figure, .cs-line) { opacity: 1; }
+.cutscene.is-leaving { pointer-events: none; }
+.cutscene.is-leaving :is(.cs-bg, .cs-line), .cutscene.is-fading .cs-figure { opacity: 0; }
+.cutscene.is-leaving .cs-figure { transition: opacity 0.7s, transform 0.85s cubic-bezier(0.6, 0, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .cs-line span::after { animation: none; } }
 /* the secret rarity (the rainbow dragon): its color goes round the rainbow */
 @property --r { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @keyframes r-rainbow {

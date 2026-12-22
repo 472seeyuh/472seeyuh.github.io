@@ -92,7 +92,7 @@ export function onTrips(cb) {
 export function luckOf(petId, buddy = readBuddy()) {
   const p = byId[petId];
   if (!p) return 0;
-  const r = p.rarity === 'secret' ? RARITY_ORDER.length : RARITY_ORDER.indexOf(p.rarity);
+  const r = p.rarity === 'unique' ? RARITY_ORDER.length + 1 : p.rarity === 'secret' ? RARITY_ORDER.length : RARITY_ORDER.indexOf(p.rarity);
   return (levelOf(buddy, petId) - 1) * 0.04 + r * 0.03;
 }
 
@@ -137,6 +137,7 @@ export function payPet(id) {
   try { have = JSON.parse(localStorage.getItem(PETS_KEY) || '{}') || {}; } catch {}
   have[id] = (have[id] || 0) + 1;
   try { localStorage.setItem(PETS_KEY, JSON.stringify(have)); } catch {}
+  document.dispatchEvent(new CustomEvent('trips:bits'));
 }
 export function takePets() {
   let have = {};

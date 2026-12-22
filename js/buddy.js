@@ -13,14 +13,16 @@
 // pets up to 5; every level adds a perk to its tint (the rules are in
 // js/progress.js). A level 5 buddy wears a crown.
 //
-// The "buddy" button in the top bar turns the whole thing on and off.
-// Everything (collection, names, levels, bits, timers, on/off) is saved in
+// The panel is on every page and starts closed each time one opens. The
+// "buddy" button in the top bar turns the whole thing on and off.
+// Everything else (collection, names, levels, bits, timers, on/off) is saved in
 // this browser's localStorage, so the timers keep running across visits.
 
-import { PETS, RARITIES, SECRET, isSecret, paintPet, petPixels } from './pets.js';
+import { PETS, RARITIES, SECRET, YOU, isSecret, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
 import { sparkle } from './levelup.js';
+import { cutscene } from './cutscene.js';
 import { setFrame } from './frame.js';
 import { isAway, takeBits, takePets, onTrips, BITS_KEY, PETS_KEY } from './trips.js';
 import { PITY, PITY_MAX } from './progress.js';
@@ -36,18 +38,19 @@ const REST = [5000, 14000];  // ms the buddy rests between wanders
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const byId = Object.fromEntries(PETS.map((p) => [p.id, p]));
-const REEL = PETS.filter((p) => !isSecret(p));   // the roll reel never gives the secret away
+const REEL = PETS.filter((p) => !isSecret(p));   // the roll reel never gives the secrets away
 const rand = (a, b) => a + Math.random() * (b - a);
 
 function load() {
   try { return { ...defaults(), ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return defaults(); }
 }
 function defaults() {
-  return { on: true, folded: true, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, pity: 0, levels: {}, picked: {}, names: {} };
+  return { on: true, owned: {}, active: null, lastFree: 0, lastSpecial: 0, bits: 0, pity: 0, levels: {}, picked: {}, names: {} };
 }
 
 export function initBuddy({ toggle }) {
   const state = load();
+  let folded = true;   // not saved: every page starts with the panel closed
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
   // tell the tint menu (and anything else) that names, levels or the collection changed
   const changed = () => { save(); document.dispatchEvent(new CustomEvent('buddy:change')); };
@@ -107,6 +110,7 @@ export function initBuddy({ toggle }) {
       <p class="bd-odds"><a class="bd-trips" href="expeditions.html">send buddies on expeditions →</a></p>
       <ul class="bd-grid"></ul>
     </div>`;
+  if (document.body.classList.contains('ex-page')) dock.querySelector('.bd-trips').parentElement.hidden = true;   // already there
   document.body.append(dock);
   const $ = (s) => dock.querySelector(s);
   const reel = $('.bd-reel'), result = $('.bd-result'), stage = $('.bd-stage');
@@ -120,15 +124,15 @@ export function initBuddy({ toggle }) {
   perksEl.innerHTML = PERKS.map(() => '<i></i>').join('');
 
   // the "?" next to the odds: a table of each rarity's chance on each roll.
-  // The secret rarity only shows once you've found it.
+  // The dragon's rarity only shows once you've found it, and You never does.
   const help = $('.bd-help'), oddsBox = $('.bd-oddsbox');
   function renderOdds() {
-    const found = PETS.some((p) => isSecret(p) && state.owned[p.id]);
+    const found = !!state.owned[SECRET.id];
     const pct = (v) => (v ? `${+v.toFixed(1)}%` : '—');
     // a special roll checks for the secret first, so the others share what's
     // left; until it's found the table shows the round numbers, so it stays a secret
     const rest = found ? 1 - SECRET.special : 1;
-    oddsBox.tBodies[0].innerHTML = RARITIES.filter((r) => r.id !== 'secret' || found).map((r) => {
+    oddsBox.tBodies[0].innerHTML = RARITIES.filter((r) => r.id !== 'unique' && (r.id !== 'secret' || found)).map((r) => {
       const free = r.id === 'secret' ? 0 : r.free;
       const special = r.id === 'secret' ? SECRET.special * 100 : r.special * rest;
       return `<tr class="r-${r.id}"><th scope="row">${r.id}</th><td>${pct(free)}</td><td>${pct(special)}</td></tr>`;
@@ -141,7 +145,8 @@ export function initBuddy({ toggle }) {
     help.setAttribute('aria-expanded', String(open));
   });
 
-  // one cell per pet: owned ones in color, the rest as silhouettes
+  // one cell per pet: owned ones in color, the rest as silhouettes (a secret
+  // one isn't even on the page until you have it: see render)
   const cells = PETS.map((pet) => {
     const li = document.createElement('li');
     const b = document.createElement('button');
@@ -150,7 +155,7 @@ export function initBuddy({ toggle }) {
     const c = document.createElement('canvas');
     b.append(c);
     li.append(b);
-    grid.append(li);
+    if (!isSecret(pet)) grid.append(li);
     b.addEventListener('click', () => {
       if (!state.owned[pet.id] || spinning) return;
       state.active = pet.id;
@@ -221,9 +226,9 @@ export function initBuddy({ toggle }) {
     // a buddy out on an expedition (js/trips.js) isn't here to wander about
     away = !!state.active && isAway(state.active);
     pet.hidden = !on || !state.active || away;
-    dock.classList.toggle('is-folded', state.folded);
-    fold.setAttribute('aria-expanded', String(!state.folded));
-    // the secret one only counts once you have it
+    dock.classList.toggle('is-folded', folded);
+    fold.setAttribute('aria-expanded', String(!folded));
+    // a secret one only counts once you have it
     const kinds = PETS.filter((p) => !isSecret(p) || state.owned[p.id]);
     const n = kinds.filter((p) => state.owned[p.id]).length;
     owned.textContent = `${n}/${kinds.length}`;
@@ -233,7 +238,7 @@ export function initBuddy({ toggle }) {
     countEl.title = `you have ${total} pet${total === 1 ? '' : 's'} in all, spares included`;
     for (const { pet: p, b, c, li } of cells) {
       const have = state.owned[p.id] || 0;
-      li.hidden = isSecret(p) && !have;
+      if (isSecret(p) && have > 0 !== li.isConnected) { if (have > 0) grid.append(li); else li.remove(); }
       paintPet(c, p, have ? null : shade);
       b.disabled = !have;
       b.classList.toggle('is-active', state.active === p.id);
@@ -250,6 +255,7 @@ export function initBuddy({ toggle }) {
       SIZE = petPixels(byId[state.active]).size * PX;
       pet.style.width = pet.style.height = `${SIZE}px`;
       y += was - SIZE;   // a bigger buddy grows upward, feet where they were
+      x = Math.max(4, x + was - SIZE);   // and to the left, clear of the panel beside it
       placeCrown();
     }
     crown.hidden = pet.hidden || !state.active || levelOf(state, state.active) < MAX_LEVEL;
@@ -322,10 +328,10 @@ export function initBuddy({ toggle }) {
     actBtn.upgrade.title = top >= MAX_LEVEL ? `already level ${MAX_LEVEL}, the top` : `level ${top + 1} for ${cost} bits${state.bits < cost ? ` (you have ${state.bits})` : ''}`;
     const have = state.owned[id] || 0;
     const sure = confirmSell === id;
-    actBtn.sell.disabled = spinning || have < 1;
+    actBtn.sell.disabled = spinning || have < 1 || id === YOU.id;
     actBtn.sell.querySelector('span').textContent = sure ? 'sure?' : 'sell';
-    actBtn.sell.querySelector('.bd-cost').textContent = `+${SELL[p.rarity]}`;
-    actBtn.sell.title = have > 1
+    actBtn.sell.querySelector('.bd-cost').textContent = id === YOU.id ? 'never' : `+${SELL[p.rarity]}`;
+    actBtn.sell.title = id === YOU.id ? "there's only one of you" : have > 1
       ? `sell 1 of your ${have} for ${SELL[p.rarity]} bits`
       : `sell your only ${p.name} for ${SELL[p.rarity]} bits: it leaves your collection, with its level, name and tint`;
   }
@@ -348,7 +354,7 @@ export function initBuddy({ toggle }) {
     changed();
     render();
     const nm = nameOf(state, id), to = TIERS[lv];
-    if (lv + 1 === MAX_LEVEL) note(`level ${MAX_LEVEL}, ${to.name}! pixel dust now drifts up the page, the particle shape takes the color, and ${nm} wears a crown`);
+    if (lv + 1 === MAX_LEVEL) note(`level ${MAX_LEVEL}, ${to.name}! pixel dust now drifts up the page, the particle shape takes the color, and ${nm === byId[YOU.id].name ? 'you wear' : `${nm} wears`} a crown`);
     else note(`level ${lv + 1}, ${to.name}: new tint perk, ${gained.map((k) => `${k.name}: ${k.about}`).join('; ')}`);
     // sparks from the buddy (or from the panel's level if it's hidden)
     let cx, cy;
@@ -376,12 +382,12 @@ export function initBuddy({ toggle }) {
     changed();
     render();
     const on = perksAt(want).map((k) => k.name);
-    note(`${nameOf(state, id)} now shows as lv ${want}${want < top ? ` (reached ${top})` : ''}: ${on.length ? `tint perks ${on.join(', ')}` : 'no tint perks'}`);
+    note(`${nameOf(state, id)} now ${nameOf(state, id) === byId[YOU.id].name ? 'show' : 'shows'} as lv ${want}${want < top ? ` (reached ${top})` : ''}: ${on.length ? `tint perks ${on.join(', ')}` : 'no tint perks'}`);
   });
   actBtn.sell.addEventListener('click', () => {
     const id = state.active;
     const have = state.owned[id] || 0;
-    if (!id || spinning || have < 1) return;
+    if (!id || spinning || have < 1 || id === YOU.id) return;
     // selling the last one takes it out of the collection, so ask first
     if (have === 1 && confirmSell !== id) {
       confirmSell = id;
@@ -498,7 +504,28 @@ export function initBuddy({ toggle }) {
     render();
   }
   addEventListener('storage', (e) => { if ((e.key === BITS_KEY || e.key === PETS_KEY) && e.newValue) collectBits(); });
+  document.addEventListener('trips:bits', collectBits);   // opened on this very page
   onTrips(() => render());
+
+  // The collection may have changed somewhere else: another tab, or a page
+  // visited since this one, if you came back to it with the back button. Take
+  // the newest save, or the next thing done here would undo it.
+  function reload() {
+    for (const k of Object.keys(state)) delete state[k];
+    Object.assign(state, load());
+    if (!spinning) { delete result.dataset.fresh; stage.className = 'bd-stage'; }
+    if (!state.active && !spinning && !editing) result.innerHTML = '<b>no buddy yet</b><span>roll to get one</span>';
+    render();
+    document.dispatchEvent(new CustomEvent('buddy:change'));
+  }
+  addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) reload(); });
+  addEventListener('pageshow', (e) => {
+    if (!e.persisted) return;
+    folded = true;
+    reload();
+    collectBits();
+    document.dispatchEvent(new CustomEvent('trips:change'));
+  });
 
   // ---- pity: points from repeats, and a sure epic-or-better roll at PITY_MAX
   const pityEl = $('.bd-pity'), pityBar = $('.bd-pity-bar i'), pityN = $('.bd-pity-n');
@@ -515,6 +542,8 @@ export function initBuddy({ toggle }) {
   function pick(kind, sure) {
     // the secret rainbow dragon: a small chance on a special roll only
     if (kind === 'special' && Math.random() < SECRET.special) return byId[SECRET.id];
+    // rarer still, and only while you don't have it
+    if (kind === 'special' && !state.owned[YOU.id] && Math.random() < YOU.special) return byId[YOU.id];
     const weights = RARITIES.map((r) => (sure && (r.id === 'common' || r.id === 'uncommon' || r.id === 'rare') ? 0 : r[kind]));
     let x = Math.random() * weights.reduce((a, b) => a + b, 0), tier = RARITIES[0].id;
     for (let i = 0; i < RARITIES.length; i++) { x -= weights[i]; if (x < 0) { tier = RARITIES[i].id; break; } }
@@ -546,8 +575,22 @@ export function initBuddy({ toggle }) {
     stage.className = 'bd-stage';
     renderCare();
     const land = () => {
+      if (won.id !== YOU.id) { reveal(); return; }
+      // this one gets a scene of its own (js/cutscene.js), and is yours from
+      // the start of it, even if you leave halfway
+      state.owned[won.id] = 1;
+      save();
+      cutscene({
+        pet: won,
+        others: REEL,
+        reveal: () => { pet.style.visibility = 'hidden'; mode = 'rest'; until = performance.now() + REST[0]; reveal(); },
+        spot: () => (pet.hidden ? null : { x, y, size: SIZE }),
+        done: () => { pet.style.visibility = ''; if (!pet.hidden) hop(); },
+      });
+    };
+    const reveal = () => {
       spinning = false;
-      const count = (state.owned[won.id] || 0) + 1;
+      const count = won.id === YOU.id ? 1 : (state.owned[won.id] || 0) + 1;
       state.owned[won.id] = count;
       // a repeat adds pity points
       const pts = count > 1 ? Math.min(PITY[won.rarity] || 0, PITY_MAX - pityOf()) : 0;
@@ -557,11 +600,11 @@ export function initBuddy({ toggle }) {
       if (count === 1) document.dispatchEvent(new CustomEvent('buddy:new', { detail: won }));
       changed();
       paintPet(reel, won);
-      const tag = count === 1 ? 'new' : `×${count} · sells for ${SELL[won.rarity]} bits${pts ? ` · +${pts} pity` : ''}`;
-      showResult(won, sure ? (count === 1 ? 'new' : `pity · ${tag}`) : tag);
+      const tag = won.id === YOU.id ? "there's only one of you" : count === 1 ? 'new' : `×${count} · sells for ${SELL[won.rarity]} bits${pts ? ` · +${pts} pity` : ''}`;
+      showResult(won, sure && won.id !== YOU.id ? (count === 1 ? 'new' : `pity · ${tag}`) : tag);
       stage.classList.add(`hit-${won.rarity}`);
       render();
-      if (!pet.hidden) hop();
+      if (!pet.hidden && won.id !== YOU.id) hop();
     };
     if (reduced) { land(); return; }
     // the reel flicks through pets, slowing down, then lands
@@ -582,7 +625,7 @@ export function initBuddy({ toggle }) {
   rollBtn.special.addEventListener('click', () => roll('special'));
   buyBtn.free.addEventListener('click', () => roll('free', true));
   buyBtn.special.addEventListener('click', () => roll('special', true));
-  fold.addEventListener('click', () => { state.folded = !state.folded; save(); render(); });
+  fold.addEventListener('click', () => { folded = !folded; render(); });
   toggle.addEventListener('click', () => { state.on = !state.on; save(); render(); });
 
   // ---- wandering
