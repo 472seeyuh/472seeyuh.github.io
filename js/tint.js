@@ -31,7 +31,7 @@ export function initTint({ button }) {
   document.body.append(menu);
   button.setAttribute('aria-controls', menu.id);
 
-  // The rainbow dragon's tint goes round the color wheel: a step every few
+  // A rainbow buddy's tint goes round the color wheel: a step every few
   // seconds (the canvases reread the color on each step, so not every frame).
   // Still with reduce motion.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');

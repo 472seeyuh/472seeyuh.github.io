@@ -12,7 +12,7 @@
 // writes the buddy collection itself: bits it pays out wait under
 // 'tripBits' until js/buddy.js collects them.
 
-import { PETS, SECRET } from './pets.js';
+import { PETS, SECRET, anySecret } from './pets.js';
 import { readBuddy, levelOf } from './progress.js';
 
 export const KEY = 'trips';
@@ -129,8 +129,8 @@ export function takeBits() {
   return Math.max(0, Math.floor(n));
 }
 
-// The secret rainbow dragon can follow a buddy home from deep sky.
-export const stowaway = (dest) => (dest.id === 'deep' && Math.random() < SECRET.deepSky ? SECRET.id : null);
+// A secret buddy can follow a buddy home from deep sky.
+export const stowaway = (dest) => (dest.id === 'deep' && Math.random() < SECRET.deepSky ? anySecret().id : null);
 // Hand a pet to the collection, the same way as bits.
 export function payPet(id) {
   let have = {};

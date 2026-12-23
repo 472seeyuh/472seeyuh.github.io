@@ -1,4 +1,4 @@
-// The 20 buddies, drawn as pixel art.
+// The buddies, drawn as pixel art.
 //
 // Each pet is a list of simple shapes (ellipses, polygons, thick lines) laid
 // out on a 0–1 square. They're turned into pixels at the pet's resolution,
@@ -17,20 +17,20 @@ export const RARITIES = [
   { id: 'rare', res: 24, free: 12, special: 30 },
   { id: 'epic', res: 28, free: 5, special: 15 },
   { id: 'legendary', res: 32, free: 1, special: 5 },
-  // the secret 21st buddy: never in the normal odds (see SECRET below)
+  // the secret buddies: never in the normal odds (see SECRET below)
   { id: 'secret', res: 36, free: 0, special: 0 },
   // one of a kind: also never in the normal odds (see YOU below)
   { id: 'unique', res: 40, free: 0, special: 0 },
 ];
 
-// The rainbow dragon is a secret: it isn't in the collection, the tint menu
-// or the roll reel until you have it. A special roll has a small chance of
-// it, and so does a trip to deep sky (js/trips.js). A pity roll, of either
+// The rainbow buddies are secret: each one isn't in the collection, the tint
+// menu or the roll reel until you have it. A special roll has a small chance
+// of one (either is as likely), and so does a trip to deep sky (js/trips.js). A pity roll, of either
 // kind, has a better one.
-export const SECRET = { id: 'rainbowdragon', special: 0.005, pity: 0.05, deepSky: 0.025 };
+export const SECRET = { special: 0.005, pity: 0.05, deepSky: 0.025 };
 // You: the rarest of all, and there's only one. Once you have it, it can't be
 // rolled again or sold. Nothing on the site may hint at it before then: no
-// cell, no count, no odds, not even after the dragon is found.
+// cell, no count, no odds, not even after another secret is found.
 export const YOU = { id: 'you', special: 0.001, pity: 0.01 };
 // left out of everything until owned
 export const isSecret = (p) => p.rarity === 'secret' || p.rarity === 'unique';
@@ -138,6 +138,18 @@ export const PETS = [
       R(0.54, 0.84, 0.05, 0.06, PINK, FLAT),
     ],
   },
+  {
+    id: 'peep', name: 'Peep', rarity: 'common', tint: '#ffe45c',
+    shapes: [
+      M(R(0.34, 0.9, 0.12, 0.06, '#ff9a1f', FLAT)),
+      P([[0.42, 0.24], [0.46, 0.04], [0.6, 0.24]], '#ffe45c'),
+      E(0.5, 0.56, 0.36, 0.36, '#ffe45c'),
+      M(E(0.13, 0.62, 0.08, 0.15, '#f2c230')),
+      E(0.5, 0.78, 0.2, 0.13, '#fff8cc'),
+      M(EYE(0.34, 0.47)),
+      P([[0.4, 0.52], [0.6, 0.52], [0.5, 0.68]], '#ff9a1f', FLAT),
+    ],
+  },
 
   // ================= uncommon: less usual pets, 20×20
   {
@@ -214,6 +226,22 @@ export const PETS = [
       M(E(0.36, 0.43, 0.04, 0.025, '#ff9ab0', FLAT)),
     ],
   },
+  {
+    id: 'pinch', name: 'Pinch', rarity: 'uncommon', tint: '#f0483e',
+    shapes: [
+      M(L(0.24, 0.72, 0.05, 0.8, 0.05, '#c9302a')),
+      M(L(0.28, 0.8, 0.12, 0.95, 0.05, '#c9302a')),
+      M(L(0.17, 0.36, 0.24, 0.58, 0.08, '#f0483e')),
+      M(P([[0.02, 0.24], [0.06, 0.06], [0.14, 0.2], [0.24, 0.04], [0.3, 0.24], [0.22, 0.4], [0.1, 0.4]], '#f0483e')),
+      M(L(0.38, 0.52, 0.36, 0.36, 0.05, '#f0483e')),
+      E(0.5, 0.68, 0.33, 0.2, '#f0483e'),
+      E(0.5, 0.79, 0.2, 0.07, '#ffb199', FLAT),
+      M(E(0.36, 0.33, 0.08, 0.08, W, FLAT)),
+      M(EYE(0.37, 0.33)),
+      L(0.43, 0.69, 0.57, 0.69, 0.03, '#8f1d18', FLAT),
+      M(E(0.3, 0.66, 0.05, 0.03, '#ff8f80', FLAT)),
+    ],
+  },
 
   // ================= rare: strange and a little magical, 24×24
   {
@@ -273,6 +301,25 @@ export const PETS = [
       E(0.5, 0.6, 0.12, 0.07, '#f2e6d0', FLAT),
       M(EYE(0.38, 0.5)),
       R(0.45, 0.56, 0.1, 0.04, PINK, FLAT),
+    ],
+  },
+  {
+    id: 'spore', name: 'Spore', rarity: 'rare', tint: '#4f6bff',
+    shapes: [
+      M(E(0.38, 0.95, 0.09, 0.04, '#d8c8a8')),
+      E(0.5, 0.74, 0.21, 0.2, '#f6ecd8'),
+      E(0.5, 0.5, 0.38, 0.09, '#2c3a9c'),
+      P([[0.05, 0.5], [0.09, 0.32], [0.2, 0.16], [0.36, 0.06], [0.5, 0.04], [0.64, 0.06], [0.8, 0.16], [0.91, 0.32], [0.95, 0.5]], '#4f6bff'),
+      E(0.5, 0.18, 0.1, 0.07, '#d6e2ff', FLAT),
+      M(E(0.24, 0.32, 0.08, 0.07, '#d6e2ff', FLAT)),
+      E(0.46, 0.4, 0.05, 0.04, '#d6e2ff', FLAT),
+      M(EYE(0.41, 0.69)),
+      L(0.46, 0.8, 0.54, 0.8, 0.03, '#8a6a4a', FLAT),
+      M(E(0.35, 0.78, 0.04, 0.025, '#ffb0a0', FLAT)),
+      // glowing spores drifting off it
+      E(0.12, 0.68, 0.03, 0.03, '#9db4ff', FLAT),
+      E(0.88, 0.62, 0.03, 0.03, '#9db4ff', FLAT),
+      E(0.84, 0.82, 0.03, 0.03, '#9db4ff', FLAT),
     ],
   },
 
@@ -336,6 +383,32 @@ export const PETS = [
       M(EYE(0.4, 0.41)),
     ],
   },
+  {
+    id: 'fathom', name: 'Fathom', rarity: 'epic', tint: '#c24fd6',
+    shapes: [
+      // a young kraken: four pairs of arms, the outer ones raised and curled
+      M(L(0.34, 0.62, 0.12, 0.72, 0.09, '#9a35b0')),
+      M(L(0.12, 0.72, 0.05, 0.54, 0.07, '#9a35b0')),
+      M(L(0.05, 0.54, 0.13, 0.44, 0.055, '#9a35b0')),
+      M(L(0.36, 0.66, 0.2, 0.84, 0.085, '#c24fd6')),
+      M(L(0.2, 0.84, 0.07, 0.86, 0.06, '#c24fd6')),
+      M(L(0.41, 0.68, 0.33, 0.9, 0.085, '#c24fd6')),
+      M(L(0.33, 0.9, 0.25, 0.96, 0.06, '#c24fd6')),
+      M(L(0.47, 0.68, 0.45, 0.95, 0.075, '#c24fd6')),
+      M(E(0.2, 0.75, 0.02, 0.02, '#ffc4f2', FLAT)),
+      M(E(0.27, 0.8, 0.02, 0.02, '#ffc4f2', FLAT)),
+      M(E(0.36, 0.84, 0.02, 0.02, '#ffc4f2', FLAT)),
+      M(P([[0.3, 0.24], [0.14, 0.2], [0.27, 0.42]], '#9a35b0')),
+      E(0.5, 0.34, 0.27, 0.32, '#c24fd6'),
+      E(0.5, 0.58, 0.24, 0.13, '#c24fd6'),
+      E(0.42, 0.14, 0.06, 0.04, '#eaa0f2', FLAT),
+      E(0.58, 0.22, 0.03, 0.03, '#8a2ba0', FLAT),
+      E(0.5, 0.28, 0.03, 0.03, '#8a2ba0', FLAT),
+      M(E(0.38, 0.5, 0.09, 0.08, '#ffe066', FLAT)),
+      M(EYE(0.39, 0.5)),
+      L(0.45, 0.63, 0.55, 0.63, 0.025, '#5a1a6a', FLAT),
+    ],
+  },
 
   // ================= legendary: 32×32
   {
@@ -375,6 +448,29 @@ export const PETS = [
       E(0.5, 0.3, 0.15, 0.13, '#ff7a1a'),
       P([[0.46, 0.34], [0.54, 0.34], [0.5, 0.42]], '#ffe680', FLAT),
       M(EYE(0.41, 0.29)),
+    ],
+  },
+  {
+    id: 'sol', name: 'Sol', rarity: 'legendary', tint: '#ffb81f',
+    shapes: [
+      // a lion with the sun for a mane
+      L(0.68, 0.88, 0.9, 0.8, 0.05, '#e8942a'),
+      P([[0.86, 0.84], [0.89, 0.66], [0.94, 0.74], [0.99, 0.7], [0.95, 0.86]], '#ff6a2a'),
+      E(0.5, 0.8, 0.22, 0.16, '#f0a83a'),
+      M(R(0.33, 0.8, 0.11, 0.13, '#f0a83a')),
+      M(E(0.38, 0.95, 0.08, 0.035, '#ffd98a')),
+      ...Array.from({ length: 14 }, (_, i) => {
+        const a = (i / 14) * Math.PI * 2 - Math.PI / 2, at = (r, d) => [0.5 + Math.cos(a + d) * r, 0.42 + Math.sin(a + d) * r];
+        return P([at(0.29, -0.23), at(0.42, 0), at(0.29, 0.23)], i % 2 ? '#ffd23f' : '#ff7a2a');
+      }),
+      E(0.5, 0.42, 0.31, 0.31, '#ffb81f'),
+      M(E(0.31, 0.25, 0.07, 0.07, '#f0a83a')),
+      M(E(0.31, 0.25, 0.035, 0.035, '#8a4a1e', FLAT)),
+      E(0.5, 0.43, 0.22, 0.2, '#ffd98a'),
+      M(E(0.45, 0.53, 0.07, 0.055, '#fff4d8')),
+      P([[0.44, 0.45], [0.56, 0.45], [0.5, 0.52]], '#8a3a1e', FLAT),
+      M(EYE(0.4, 0.4)),
+      E(0.5, 0.29, 0.03, 0.04, '#ff7a2a', FLAT),
     ],
   },
 
@@ -443,6 +539,33 @@ export const PETS = [
     ],
   },
 
+  {
+    id: 'rainbowpeacock', name: 'Rainbow Peacock', rarity: 'secret', tint: '#2fa8e0', rainbow: true,
+    shapes: [
+      // the fan: nine long feathers, a color each, with an eye at every tip
+      ...['#ff4d5e', '#ff8a3c', '#ffc23a', '#a8dc4a', '#3fcf7a', '#2fc8d0', '#4a90ff', '#8a63ff', '#e05cd8'].flatMap((c, i) => {
+        const a = ((i - 4) * 23 * Math.PI) / 180, at = (r) => [0.5 + Math.sin(a) * r, 0.6 - Math.cos(a) * r];
+        const [x1, y1] = at(0.1), [x2, y2] = at(0.38), [x3, y3] = at(0.42);
+        return [L(x1, y1, x2, y2, 0.11, c), E(x3, y3, 0.085, 0.085, c), E(x3, y3, 0.045, 0.045, '#fff4c8', FLAT), E(x3, y3, 0.022, 0.022, '#23307a', FLAT)];
+      }),
+      // legs, body and wings
+      M(L(0.45, 0.86, 0.44, 0.96, 0.03, '#f0a840')),
+      M(R(0.39, 0.95, 0.08, 0.03, '#f0a840', FLAT)),
+      E(0.5, 0.74, 0.14, 0.15, '#2f6be0'),
+      M(E(0.38, 0.74, 0.05, 0.11, '#1f4fb0')),
+      E(0.5, 0.79, 0.07, 0.08, '#5fd0f0', FLAT),
+      // neck, head, beak and crest
+      L(0.5, 0.66, 0.5, 0.44, 0.11, '#2f6be0'),
+      E(0.5, 0.39, 0.14, 0.11, '#2f6be0'),
+      M(L(0.48, 0.32, 0.43, 0.24, 0.02, '#1f4fb0', FLAT)),
+      L(0.5, 0.32, 0.5, 0.22, 0.02, '#1f4fb0', FLAT),
+      M(E(0.43, 0.22, 0.025, 0.025, '#ffe066', FLAT)),
+      E(0.5, 0.2, 0.025, 0.025, '#ffe066', FLAT),
+      M(EYE(0.42, 0.38)),
+      P([[0.45, 0.42], [0.55, 0.42], [0.5, 0.51]], '#ffc23a', FLAT),
+    ],
+  },
+
   // ================= unique: 40×40, a dark figure with a question mark for a face: it could be anyone
   {
     id: 'you', name: 'You', rarity: 'unique', tint: '#9aa3b8', rim: '#7d86a3',
@@ -458,6 +581,9 @@ export const PETS = [
     ],
   },
 ].map((p) => ({ ...p, shapes: p.shapes.flat() }));
+
+const SECRETS = PETS.filter((p) => p.rarity === 'secret');
+export const anySecret = () => SECRETS[(Math.random() * SECRETS.length) | 0];
 
 // ---- pixels
 const hex = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];

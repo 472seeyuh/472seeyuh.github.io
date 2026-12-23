@@ -18,7 +18,7 @@
 // Everything else (collection, names, levels, bits, timers, on/off) is saved in
 // this browser's localStorage, so the timers keep running across visits.
 
-import { PETS, RARITIES, SECRET, YOU, isSecret, paintPet, petPixels } from './pets.js';
+import { PETS, RARITIES, SECRET, YOU, anySecret, isSecret, paintPet, petPixels } from './pets.js';
 import { cssColor, onColorChange } from './colors.js';
 import { whenWaveReaches } from './theme.js';
 import { sparkle } from './levelup.js';
@@ -124,10 +124,10 @@ export function initBuddy({ toggle }) {
   perksEl.innerHTML = PERKS.map(() => '<i></i>').join('');
 
   // the "?" next to the odds: a table of each rarity's chance on each roll.
-  // The dragon's rarity only shows once you've found it, and You never does.
+  // The secret rarity only shows once you've found one, and You never does.
   const help = $('.bd-help'), oddsBox = $('.bd-oddsbox');
   function renderOdds() {
-    const found = !!state.owned[SECRET.id];
+    const found = PETS.some((p) => p.rarity === 'secret' && state.owned[p.id]);
     $('.bd-pity-secret').textContent = found ? `, with a ${SECRET.pity * 100}% chance of secret` : '';
     const pct = (v) => (v ? `${+v.toFixed(1)}%` : '—');
     // a special roll checks for the secret first, so the others share what's
@@ -541,9 +541,9 @@ export function initBuddy({ toggle }) {
   // ---- rolling
   // sure: a pity roll, which can only land on epic or better
   function pick(kind, sure) {
-    // the secret rainbow dragon: a small chance on a special roll, a better one on a pity roll
+    // the secret rainbow ones: a small chance on a special roll, a better one on a pity roll
     const chance = (s) => (sure ? s.pity : kind === 'special' ? s.special : 0);
-    if (Math.random() < chance(SECRET)) return byId[SECRET.id];
+    if (Math.random() < chance(SECRET)) return anySecret();
     // rarer still, and only while you don't have it
     if (!state.owned[YOU.id] && Math.random() < chance(YOU)) return byId[YOU.id];
     const weights = RARITIES.map((r) => (sure && (r.id === 'common' || r.id === 'uncommon' || r.id === 'rare') ? 0 : r[kind]));
@@ -740,8 +740,11 @@ export function initBuddy({ toggle }) {
       if (stepDist > 16) { stepDist = 0; footprint(x + SIZE / 2 + (stepSide = -stepSide) * 5, y + SIZE - 3); }
     }
     if (say.classList.contains('is-on')) {
-      // centered over the buddy, but never past the edges of the screen
-      const half = say.offsetWidth / 2, sx = Math.min(Math.max(x + SIZE / 2, half + 6), innerWidth - half - 6);
+      // centered over the buddy, but never past the edges of the screen or
+      // under the panel, when the buddy is standing beside it
+      const half = say.offsetWidth / 2, d = dock.hidden ? null : dock.getBoundingClientRect();
+      const beside = d && x + SIZE <= d.left + 6 && y - lift > d.top && d.left > half * 2 + 12;
+      const sx = Math.min(Math.max(x + SIZE / 2, half + 6), (beside ? d.left : innerWidth) - half - 6);
       say.style.transform = `translate(${sx.toFixed(1)}px, ${(y - lift - 8).toFixed(1)}px) translate(-50%, -100%)`;
     }
   }

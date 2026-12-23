@@ -590,7 +590,7 @@ html:not(.js) .buddy-toggle { display: none; }
 .cutscene.is-leaving :is(.cs-bg, .cs-line), .cutscene.is-fading .cs-figure { opacity: 0; }
 .cutscene.is-leaving .cs-figure { transition: opacity 0.7s, transform 0.85s cubic-bezier(0.6, 0, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { .cs-line span::after { animation: none; } }
-/* the secret rarity (the rainbow dragon): its color goes round the rainbow */
+/* the secret rarity (the rainbow buddies): its color goes round the rainbow */
 @property --r { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @keyframes r-rainbow {
   0%, 100% { --r: #ff4d5e; } 17% { --r: #ff9a3c; } 33% { --r: #ffd84a; }
