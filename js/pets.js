@@ -25,12 +25,13 @@ export const RARITIES = [
 
 // The rainbow dragon is a secret: it isn't in the collection, the tint menu
 // or the roll reel until you have it. A special roll has a small chance of
-// it, and so does a trip to deep sky (js/trips.js).
-export const SECRET = { id: 'rainbowdragon', special: 0.005, deepSky: 0.025 };
+// it, and so does a trip to deep sky (js/trips.js). A pity roll, of either
+// kind, has a better one.
+export const SECRET = { id: 'rainbowdragon', special: 0.005, pity: 0.05, deepSky: 0.025 };
 // You: the rarest of all, and there's only one. Once you have it, it can't be
 // rolled again or sold. Nothing on the site may hint at it before then: no
 // cell, no count, no odds, not even after the dragon is found.
-export const YOU = { id: 'you', special: 0.001 };
+export const YOU = { id: 'you', special: 0.001, pity: 0.01 };
 // left out of everything until owned
 export const isSecret = (p) => p.rarity === 'secret' || p.rarity === 'unique';
 

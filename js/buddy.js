@@ -105,7 +105,7 @@ export function initBuddy({ toggle }) {
         <caption>odds per roll</caption>
         <thead><tr><th scope="col">rarity</th><th scope="col">roll</th><th scope="col">special</th></tr></thead>
         <tbody></tbody>
-        <tfoot><tr><td colspan="3">repeats add pity: common ${PITY.common}, uncommon ${PITY.uncommon}, rare ${PITY.rare}, epic ${PITY.epic}, legendary ${PITY.legendary}. at ${PITY_MAX}, your next roll is epic or better.</td></tr></tfoot>
+        <tfoot><tr><td colspan="3">repeats add pity: common ${PITY.common}, uncommon ${PITY.uncommon}, rare ${PITY.rare}, epic ${PITY.epic}, legendary ${PITY.legendary}. at ${PITY_MAX}, your next roll is epic or better<span class="bd-pity-secret"></span>.</td></tr></tfoot>
       </table>
       <p class="bd-odds"><a class="bd-trips" href="expeditions.html">send buddies on expeditions →</a></p>
       <ul class="bd-grid"></ul>
@@ -128,6 +128,7 @@ export function initBuddy({ toggle }) {
   const help = $('.bd-help'), oddsBox = $('.bd-oddsbox');
   function renderOdds() {
     const found = !!state.owned[SECRET.id];
+    $('.bd-pity-secret').textContent = found ? `, with a ${SECRET.pity * 100}% chance of secret` : '';
     const pct = (v) => (v ? `${+v.toFixed(1)}%` : '—');
     // a special roll checks for the secret first, so the others share what's
     // left; until it's found the table shows the round numbers, so it stays a secret
@@ -540,10 +541,11 @@ export function initBuddy({ toggle }) {
   // ---- rolling
   // sure: a pity roll, which can only land on epic or better
   function pick(kind, sure) {
-    // the secret rainbow dragon: a small chance on a special roll only
-    if (kind === 'special' && Math.random() < SECRET.special) return byId[SECRET.id];
+    // the secret rainbow dragon: a small chance on a special roll, a better one on a pity roll
+    const chance = (s) => (sure ? s.pity : kind === 'special' ? s.special : 0);
+    if (Math.random() < chance(SECRET)) return byId[SECRET.id];
     // rarer still, and only while you don't have it
-    if (kind === 'special' && !state.owned[YOU.id] && Math.random() < YOU.special) return byId[YOU.id];
+    if (!state.owned[YOU.id] && Math.random() < chance(YOU)) return byId[YOU.id];
     const weights = RARITIES.map((r) => (sure && (r.id === 'common' || r.id === 'uncommon' || r.id === 'rare') ? 0 : r[kind]));
     let x = Math.random() * weights.reduce((a, b) => a + b, 0), tier = RARITIES[0].id;
     for (let i = 0; i < RARITIES.length; i++) { x -= weights[i]; if (x < 0) { tier = RARITIES[i].id; break; } }
